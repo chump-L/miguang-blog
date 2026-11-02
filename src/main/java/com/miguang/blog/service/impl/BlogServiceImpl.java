@@ -358,4 +358,9 @@ public class BlogServiceImpl implements BlogService {
         }
         return s;
     }
+
+    @Override
+    public void updatePassword(Integer id, String password) {
+        blogMapper.updatePassword(id, password);
+    }
 }

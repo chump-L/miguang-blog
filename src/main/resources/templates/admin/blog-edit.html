@@ -109,11 +109,17 @@
 
                                 <div class="form-item" style="margin-top:15px;">
                                     <label>访问密码</label>
-                                    <input class="field" type="text" name="password" th:value="${blog.password}"
-                                           placeholder="留空 = 公开文章" maxlength="64" autocomplete="off">
+                                    <input class="field" type="password" name="password" value=""
+                                           th:placeholder="${hasPassword} ? '已设置密码（留空保留原密码，输入新密码覆盖）' : '留空 = 公开文章'"
+                                           maxlength="64" autocomplete="new-password">
+                                    <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;color:var(--ink-3);cursor:pointer;"
+                                           th:if="${hasPassword}">
+                                        <input type="checkbox" name="clearPassword" value="1" style="width:auto">
+                                        清除访问密码（恢复公开）
+                                    </label>
                                     <div class="hint">
-                                        设置后访客打开这篇文章要先输密码（对齐 Halo 的文章加密）；
-                                        清空并保存即恢复公开。你和管理员登录后预览免密。
+                                        设置后访客打开这篇文章要先输密码（对齐 Halo 的文章加密）。
+                                        密码以 BCrypt 加密存储，页面不回显；你和管理员登录后预览免密。
                                     </div>
                                 </div>
                             </div>

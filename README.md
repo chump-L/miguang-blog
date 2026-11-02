@@ -390,3 +390,61 @@ mysql -uroot -p < sql/miguang_mysql.sql
 
 **Q：上传的图片在哪？**
 默认落在项目根目录 `upload/`，由 `miguang.upload-path` 配置。
+
+## 七、生产部署
+
+### 环境变量（不改任何配置文件即可部署）
+
+| 变量 | 说明 | 缺省 |
+|------|------|------|
+| `DB_USER` / `DB_PASS` | 数据库账号密码 | root / root |
+| `COOKIE_SECURE` | HTTPS 部署设 `true`，会话 Cookie 只走加密通道 | false |
+| `TZ` | 时区 | 系统默认 |
+
+### Docker 一键部署
+
+```bash
+# 1. 本机构建 jar（或 CI 构建）
+bash build.sh
+
+# 2. 打镜像并运行（upload/logs 挂载到宿主机，容器重建数据不丢）
+docker build -t miguang-blog .
+docker run -d --name miguang-blog \
+  -p 8080:8080 \
+  -e DB_USER=blog -e DB_PASS=你的密码 \
+  -e COOKIE_SECURE=true \
+  -v /srv/miguang/upload:/app/upload \
+  -v /srv/miguang/logs:/app/logs \
+  miguang-blog
+```
+
+镜像基于 `eclipse-temurin:8-jre`，已装 Noto CJK 中文字体——文章 OG 分享卡（无封面时自动生成的 1200x630 标题图）依赖中文字体渲染，缺字体环境会输出方块。
+
+### 裸机（systemd 示例）
+
+```ini
+[Unit]
+Description=miguang-blog
+After=network.target mysql.service
+
+[Service]
+WorkingDirectory=/srv/miguang
+ExecStart=/usr/bin/java -Xms128m -Xmx512m -XX:MaxMetaspaceSize=192m -jar miguang-blog.jar --server.port=8080
+Environment=DB_USER=blog
+Environment=DB_PASS=你的密码
+Environment=COOKIE_SECURE=true
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Linux 服务器同样需要中文字体（`apt install fonts-noto-cjk` 或 `yum install google-noto-sans-cjk-ttc-fonts`），否则 OG 分享卡中文变方块。
+
+### 部署前检查清单
+
+- [ ] 执行 `sql/miguang_mysql.sql` 建库建表（只需一次）
+- [ ] 改掉默认管理员密码（admin/123456）
+- [ ] 配置 `miguang.site-url`（社交分享卡片 / canonical / robots.txt 需要绝对地址）
+- [ ] HTTPS 反代后面设置 `COOKIE_SECURE=true`
+- [ ] 确认服务器有中文字体（OG 卡渲染）

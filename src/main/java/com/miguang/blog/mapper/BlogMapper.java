@@ -78,4 +78,7 @@ public interface BlogMapper {
 
     /** 全部已发布文章的发布时间（写作热力图在 Java 层按天聚合，避免各家数据库日期函数差异） */
     List<Date> selectPublishDates();
+
+    /** 只更新访问密码列（文章密码明文 → BCrypt 懒迁移专用，不动其他字段） */
+    int updatePassword(@Param("id") Integer id, @Param("password") String password);
 }

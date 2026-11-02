@@ -1,0 +1,13 @@
+target/
+.git/
+.idea/
+*.iml
+logs/
+data/
+upload/
+sql/
+README.md
+Dockerfile
+.dockerignore
+build.sh
+.workbuddy/

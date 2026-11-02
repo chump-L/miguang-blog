@@ -8,7 +8,11 @@ server:
   servlet:
     session:
       tracking-modes: cookie      # 只用 Cookie 跟踪会话，避免 URL 上挂 ;jsessionid
-      timeout: 120m
+      timeout: 45m                # 120m 偏长：后台会话悬空时间越短越安全
+      cookie:
+        # HTTPS 部署时设环境变量 COOKIE_SECURE=true，Cookie 只经加密通道传输；
+        # 本地 HTTP 开发保持 false（true 会导致浏览器拒绝回传 Cookie）
+        secure: ${COOKIE_SECURE:false}
     encoding:
       charset: UTF-8
       enabled: true
@@ -41,7 +45,7 @@ spring:
   servlet:
     multipart:
       max-file-size: 50MB        # 单个 mp3 一般 3~12MB，留足余量
-      max-request-size: 800MB    # 批量上传整张专辑
+      max-request-size: 200MB    # 批量上传整张专辑（800MB 太宽，恶意请求可一次占 800M 资源）
 
 # 邮件通知（可选）：不配置 host 时评论邮件提醒功能静默关闭，一切正常。
 # 以 QQ 邮箱为例（password 填"授权码"，不是登录密码）：

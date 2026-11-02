@@ -25,7 +25,7 @@
         <pagehelper.starter.version>1.4.7</pagehelper.starter.version>
         <!-- 刻意留在 1.4.200：H2 2.x 语法收紧，db/schema.sql 要跟着改，
              值不得失 —— 等专门做 H2 迁移时再升 -->
-        <h2.version>1.4.200</h2.version>
+        <h2.version>2.2.224</h2.version>
     </properties>
 
     <dependencies>

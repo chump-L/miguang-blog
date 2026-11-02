@@ -20,6 +20,12 @@ public final class Constants {
     /** 评论 / 留言算术验证码的正确答案（session 内一次性，用后即删） */
     public static final String SESSION_CAPTCHA = "captchaAnswer";
 
+    /** 文章密码防爆破：本会话各文章的连错次数（Integer→Integer） */
+    public static final String SESSION_PW_FAILS = "pwFails";
+
+    /** 文章密码防爆破：本会话各文章的锁定截止时间（Integer→Long 毫秒时间戳） */
+    public static final String SESSION_PW_LOCKS = "pwLocks";
+
     /** 管理员标识 */
     public static final int ADMIN_YES = 1;
     public static final int ADMIN_NO = 0;

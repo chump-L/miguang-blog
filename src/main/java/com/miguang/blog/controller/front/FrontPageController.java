@@ -24,11 +24,15 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -36,6 +40,13 @@ import java.util.Set;
  */
 @Controller
 public class FrontPageController {
+
+    /** 文章密码防爆破：连错上限与锁定时长（BCrypt 已足够慢，这是第二道闸） */
+    private static final int PW_MAX_FAILS = 5;
+    private static final long PW_LOCK_MS = 10 * 60 * 1000L;
+
+    /** BCrypt 编码器：线程安全，全局共用一个实例 */
+    private static final BCryptPasswordEncoder BCRYPT = new BCryptPasswordEncoder();
 
     /** 过期文章提醒阈值：距最后更新超过这个天数就在正文上方提示（对齐 Butterfly 主题的时效性提示） */
     private static final long EXPIRE_DAYS = 180;
@@ -68,10 +79,10 @@ public class FrontPageController {
                         @RequestParam(defaultValue = "new") String orderBy,
                         Model model) {
         int size = siteProperties.getPageSize();
-        PageResult<Blog> pageResult = blogService.page(page, size, keyword, null, null, null, 1, orderBy);
+        PageResult<Blog> pageResult = blogService.page(page, size, capKeyword(keyword), null, null, null, 1, orderBy);
 
         model.addAttribute("pageResult", pageResult);
-        model.addAttribute("keyword", keyword);
+        model.addAttribute("keyword", capKeyword(keyword));
         model.addAttribute("orderBy", orderBy);
         model.addAttribute("hotList", blogService.hot(5));
         model.addAttribute("recommendList", blogService.recommend(3));
@@ -115,6 +126,11 @@ public class FrontPageController {
     /**
      * 密码验证（普通表单 POST，前台路径不做 CSRF 要求）：输对就把文章 id 记进会话白名单。
      * 错误时重定向回密码页并带提示，不在 URL 上暴露任何文章内容。
+     *
+     * 安全设计：
+     * · 同一会话对同一篇文章连错 5 次锁定 10 分钟——攻击者高频爆破必须换会话，
+     *   换会话成本远高于正常人输错 5 次；正常用户等 10 分钟即可再试；
+     * · 密码存 BCrypt 哈希（对齐 Halo 的文章加密），历史明文数据验证通过后懒迁移。
      */
     @PostMapping("/blog/password")
     public String verifyPassword(@RequestParam Integer id,
@@ -122,9 +138,39 @@ public class FrontPageController {
                                  @RequestParam String back,
                                  HttpServletRequest request) {
         Blog blog = blogService.getById(id);
+        if (blog == null) {
+            throw new BlogException(404, "这篇博客不存在或已被删除");
+        }
+        HttpSession session = request.getSession();
+        long now = System.currentTimeMillis();
+
+        // 锁定检查：锁定期内直接弹回，连试错的机会都不给
+        @SuppressWarnings("unchecked")
+        Map<Integer, Long> locks = (Map<Integer, Long>) session.getAttribute(Constants.SESSION_PW_LOCKS);
+        if (locks != null) {
+            Long until = locks.get(id);
+            if (until != null && until > now) {
+                return "redirect:/blog/" + id + "?pw=locked";
+            }
+        }
+
         String expect = blog.getPassword() == null ? "" : blog.getPassword().trim();
-        if (!expect.isEmpty() && expect.equals(password == null ? "" : password.trim())) {
-            HttpSession session = request.getSession();
+        String input = password == null ? "" : password.trim();
+        boolean ok = false;
+        if (!expect.isEmpty() && !input.isEmpty()) {
+            if (expect.startsWith("$2")) {
+                ok = BCRYPT.matches(input, expect);
+            } else {
+                // 老数据的明文密码：验证通过后懒迁移为 BCrypt 哈希，只发生这一次
+                ok = expect.equals(input);
+                if (ok) {
+                    blogService.updatePassword(id, BCRYPT.encode(input));
+                }
+            }
+        }
+
+        if (ok) {
+            // 成功：解锁白名单 + 清空失败计数
             @SuppressWarnings("unchecked")
             Set<Integer> unlocked = (Set<Integer>) session.getAttribute(Constants.SESSION_UNLOCKED_BLOGS);
             if (unlocked == null) {
@@ -132,8 +178,32 @@ public class FrontPageController {
                 session.setAttribute(Constants.SESSION_UNLOCKED_BLOGS, unlocked);
             }
             unlocked.add(id);
+            @SuppressWarnings("unchecked")
+            Map<Integer, Integer> fails = (Map<Integer, Integer>) session.getAttribute(Constants.SESSION_PW_FAILS);
+            if (fails != null) {
+                fails.remove(id);
+            }
             return "redirect:" + (back != null && back.startsWith("/") ? back : "/blog/" + id);
         }
+
+        // 失败：计数，达到上限则锁定 10 分钟
+        @SuppressWarnings("unchecked")
+        Map<Integer, Integer> fails = (Map<Integer, Integer>) session.getAttribute(Constants.SESSION_PW_FAILS);
+        if (fails == null) {
+            fails = new HashMap<>();
+            session.setAttribute(Constants.SESSION_PW_FAILS, fails);
+        }
+        int n = fails.containsKey(id) ? fails.get(id) + 1 : 1;
+        if (n >= PW_MAX_FAILS) {
+            if (locks == null) {
+                locks = new HashMap<>();
+                session.setAttribute(Constants.SESSION_PW_LOCKS, locks);
+            }
+            locks.put(id, now + PW_LOCK_MS);
+            fails.remove(id);
+            return "redirect:/blog/" + id + "?pw=locked";
+        }
+        fails.put(id, n);
         return "redirect:/blog/" + id + "?pw=error";
     }
 
@@ -291,15 +361,24 @@ public class FrontPageController {
                          @RequestParam(defaultValue = "new") String orderBy,
                          Model model) {
         PageResult<Blog> pageResult = blogService.page(page, siteProperties.getPageSize(),
-                keyword, null, null, null, 1, orderBy);
+                capKeyword(keyword), null, null, null, 1, orderBy);
         model.addAttribute("pageResult", pageResult);
-        model.addAttribute("keyword", keyword);
+        model.addAttribute("keyword", capKeyword(keyword));
         model.addAttribute("orderBy", orderBy);
         model.addAttribute("hotList", blogService.hot(5));
         model.addAttribute("recommendList", blogService.recommend(3));
         model.addAttribute("tagCloud", blogService.tagCloud());
         model.addAttribute("recentComments", commentService.recent(5));
         return "search";
+    }
+
+    /** 搜索关键词截断到 50 字：防超长字符串直通 LIKE 全表扫描打慢 DB */
+    private String capKeyword(String keyword) {
+        if (keyword == null) {
+            return null;
+        }
+        String k = keyword.trim();
+        return k.length() > 50 ? k.substring(0, 50) : k;
     }
 
     /**

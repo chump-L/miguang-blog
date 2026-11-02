@@ -228,6 +228,9 @@ public class FrontApiController {
     @GetMapping("/search/suggest")
     public Result<Object> suggest(@RequestParam("q") String q) {
         String kw = q == null ? "" : q.trim();
+        if (kw.length() > 50) {
+            kw = kw.substring(0, 50);   // 与页面搜索同一上限，防超长串打 DB
+        }
         if (kw.isEmpty()) {
             return Result.ok("", java.util.Collections.emptyList());
         }

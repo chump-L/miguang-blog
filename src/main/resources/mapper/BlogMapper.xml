@@ -225,4 +225,8 @@
         WHERE published = 1 AND deleted = 0
     </select>
 
+    <update id="updatePassword">
+        UPDATE t_blog SET password = #{password}, update_time = NOW() WHERE id = #{id}
+    </update>
+
 </mapper>

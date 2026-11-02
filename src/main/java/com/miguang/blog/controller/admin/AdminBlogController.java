@@ -9,6 +9,7 @@ import com.miguang.blog.service.BlogService;
 import com.miguang.blog.service.CategoryService;
 import org.springframework.beans.propertyeditors.CustomDateEditor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.WebDataBinder;
@@ -30,6 +31,9 @@ import java.util.Date;
 @Controller
 @RequestMapping("${miguang.admin-path:admin}/blog")
 public class AdminBlogController {
+
+    /** BCrypt 编码器：文章访问密码落库用（线程安全，全局共用一个实例） */
+    private static final BCryptPasswordEncoder PW_BCRYPT = new BCryptPasswordEncoder();
 
     @Autowired
     private BlogService blogService;
@@ -85,15 +89,34 @@ public class AdminBlogController {
     /** 编辑页 */
     @GetMapping("/edit/{id}")
     public String edit(@PathVariable Integer id, Model model) {
-        model.addAttribute("blog", blogService.getById(id));
+        Blog blog = blogService.getById(id);
+        model.addAttribute("blog", blog);
         model.addAttribute("categories", categoryService.listAll());
         model.addAttribute("mode", "edit");
+        // 密码输入框不回显哈希，编辑页需要知道"是否已设密码"来切换占位提示
+        model.addAttribute("hasPassword", blog != null
+                && blog.getPassword() != null && !blog.getPassword().trim().isEmpty());
         return "admin/blog-edit";
     }
 
     /** 保存（新增 / 更新二合一） */
     @PostMapping("/save")
-    public String save(Blog blog, RedirectAttributes ra) {
+    public String save(Blog blog,
+                       @RequestParam(value = "clearPassword", required = false) String clearPassword,
+                       RedirectAttributes ra) {
+        // 访问密码：库中存 BCrypt 哈希（对齐 Halo 文章加密）。
+        // 输入框不回显哈希，所以三种语义：空+未勾选清除=保留原密码；空+勾选=恢复公开；非空=设/改密码
+        String rawPw = blog.getPassword() == null ? "" : blog.getPassword().trim();
+        if (rawPw.isEmpty()) {
+            if (clearPassword != null) {
+                blog.setPassword("");          // Mapper 里 NULLIF('') → 置 NULL，恢复公开
+            } else {
+                blog.setPassword(null);        // update 的 <if password != null> 不更新该列 → 保留原值
+            }
+        } else if (!rawPw.startsWith("$2")) {
+            // 以 $2 开头的值只会是历史哈希原样提交，绝不二次编码（否则密码损坏）
+            blog.setPassword(PW_BCRYPT.encode(rawPw));
+        }
         // 表单状态值 2 = 定时发布：落库仍是草稿（published=0），
         // 由 PublishScheduler 在 publish_time 到点后自动发布
         boolean schedule = blog.getPublished() != null && blog.getPublished() == 2 && blog.getPublishTime() != null;

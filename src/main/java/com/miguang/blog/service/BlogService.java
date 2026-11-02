@@ -74,4 +74,7 @@ public interface BlogService {
 
     /** 清除定时发布时间 */
     void clearSchedule(Integer id);
+
+    /** 只更新访问密码（BCrypt 懒迁移专用） */
+    void updatePassword(Integer id, String password);
 }

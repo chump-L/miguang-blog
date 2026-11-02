@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miguang.blog.mapper.BlogMapper">
+
+    <resultMap id="BlogMap" type="com.miguang.blog.entity.Blog">
+        <id property="id" column="id"/>
+        <result property="title" column="title"/>
+        <result property="slug" column="slug"/>
+        <result property="summary" column="summary"/>
+        <result property="content" column="content"/>
+        <result property="cover" column="cover"/>
+        <result property="categoryId" column="category_id"/>
+        <result property="tags" column="tags"/>
+        <result property="views" column="views"/>
+        <result property="likeCount" column="like_count"/>
+        <result property="recommend" column="recommend"/>
+        <result property="published" column="published"/>
+        <result property="password" column="password"/>
+        <result property="publishTime" column="publish_time"/>
+        <result property="deleted" column="deleted"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="categoryName" column="category_name"/>
+        <result property="commentCount" column="comment_count"/>
+    </resultMap>
+
+    <!-- 列表用的公共列：带分类名和评论数 -->
+    <sql id="listColumns">
+        b.id, b.title, b.slug, b.summary, b.content, b.cover, b.category_id, b.tags,
+        b.views, b.like_count, b.recommend, b.published, b.password, b.publish_time, b.deleted, b.create_time, b.update_time,
+        c.name AS category_name,
+        (SELECT COUNT(1) FROM t_comment cm WHERE cm.blog_id = b.id) AS comment_count
+    </sql>
+
+    <insert id="insert" parameterType="com.miguang.blog.entity.Blog"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_blog
+            (title, slug, summary, content, cover, category_id, tags,
+             views, like_count, recommend, published, password, publish_time, create_time, update_time)
+        VALUES
+            (#{title}, #{slug}, #{summary}, #{content}, #{cover}, #{categoryId}, #{tags},
+             #{views}, #{likeCount}, #{recommend}, #{published}, #{password}, #{publishTime}, #{createTime}, #{updateTime})
+    </insert>
+
+    <update id="update" parameterType="com.miguang.blog.entity.Blog">
+        UPDATE t_blog
+        <set>
+            <if test="title != null">title = #{title},</if>
+            <if test="slug != null">slug = #{slug},</if>
+            <if test="summary != null">summary = #{summary},</if>
+            <if test="content != null">content = #{content},</if>
+            <if test="cover != null">cover = #{cover},</if>
+            <if test="categoryId != null">category_id = #{categoryId},</if>
+            <if test="tags != null">tags = #{tags},</if>
+            <if test="recommend != null">recommend = #{recommend},</if>
+            <if test="published != null">published = #{published},</if>
+            <if test="password != null">password = NULLIF(#{password}, ''),</if>
+            <if test="publishTime != null">publish_time = #{publishTime},</if>
+            update_time = #{updateTime}
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM t_blog WHERE id = #{id}
+    </delete>
+
+    <select id="selectById" resultMap="BlogMap">
+        SELECT <include refid="listColumns"/>
+        FROM t_blog b
+        LEFT JOIN t_category c ON c.id = b.category_id
+        WHERE b.id = #{id}
+    </select>
+
+    <select id="selectBySlug" resultMap="BlogMap">
+        SELECT <include refid="listColumns"/>
+        FROM t_blog b
+        LEFT JOIN t_category c ON c.id = b.category_id
+        WHERE b.slug = #{slug} AND b.published = 1 AND b.deleted = 0
+    </select>
+
+    <select id="countBySlug" resultType="int">
+        SELECT COUNT(1) FROM t_blog WHERE slug = #{slug} AND id != #{excludeId}
+    </select>
+
+    <!-- 条件查询：关键字模糊 / 分类 / 标签 / 推荐 / 状态 -->
+    <select id="selectList" parameterType="map" resultMap="BlogMap">
+        SELECT <include refid="listColumns"/>
+        FROM t_blog b
+        LEFT JOIN t_category c ON c.id = b.category_id
+        <where>
+            <if test="includeDeleted == null or includeDeleted == 0">AND b.deleted = 0</if>
+            <if test="includeDeleted != null and includeDeleted == 1">AND b.deleted = 1</if>
+            <if test="keyword != null and keyword != ''">
+                AND (b.title LIKE CONCAT('%', #{keyword}, '%')
+                     OR b.summary LIKE CONCAT('%', #{keyword}, '%')
+                     OR b.tags LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="categoryId != null">
+                AND b.category_id = #{categoryId}
+            </if>
+            <if test="tag != null and tag != ''">
+                AND b.tags LIKE CONCAT('%', #{tag}, '%')
+            </if>
+            <if test="recommend != null">
+                AND b.recommend = #{recommend}
+            </if>
+            <if test="published != null">
+                AND b.published = #{published}
+            </if>
+        </where>
+        <choose>
+            <when test="orderBy == 'hot'">ORDER BY b.views DESC, b.id DESC</when>
+            <when test="orderBy == 'old'">ORDER BY b.create_time ASC</when>
+            <otherwise>ORDER BY b.create_time DESC, b.id DESC</otherwise>
+        </choose>
+    </select>
+
+    <select id="selectHot" resultMap="BlogMap">
+        SELECT <include refid="listColumns"/>
+        FROM t_blog b
+        LEFT JOIN t_category c ON c.id = b.category_id
+        WHERE b.published = 1 AND b.deleted = 0
+        ORDER BY b.views DESC, b.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectRecommend" resultMap="BlogMap">
+        SELECT <include refid="listColumns"/>
+        FROM t_blog b
+        LEFT JOIN t_category c ON c.id = b.category_id
+        WHERE b.published = 1 AND b.recommend = 1 AND b.deleted = 0
+        ORDER BY b.create_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectPrev" resultMap="BlogMap">
+        SELECT <include refid="listColumns"/>
+        FROM t_blog b
+        LEFT JOIN t_category c ON c.id = b.category_id
+        WHERE b.published = 1 AND b.deleted = 0 AND b.id &lt; #{id}
+        ORDER BY b.id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectNext" resultMap="BlogMap">
+        SELECT <include refid="listColumns"/>
+        FROM t_blog b
+        LEFT JOIN t_category c ON c.id = b.category_id
+        WHERE b.published = 1 AND b.deleted = 0 AND b.id &gt; #{id}
+        ORDER BY b.id ASC
+        LIMIT 1
+    </select>
+
+    <update id="increaseViews">
+        UPDATE t_blog SET views = views + 1 WHERE id = #{id}
+    </update>
+
+    <update id="increaseLike">
+        UPDATE t_blog SET like_count = like_count + 1 WHERE id = #{id}
+    </update>
+
+    <select id="countAll" resultType="int">
+        SELECT COUNT(1) FROM t_blog
+        <where>
+            <if test="published != null">published = #{published}</if>
+        </where>
+    </select>
+
+    <select id="sumViews" resultType="long">
+        SELECT COALESCE(SUM(views), 0) FROM t_blog
+    </select>
+
+    <select id="countByCategory" resultType="int">
+        SELECT COUNT(1) FROM t_blog WHERE category_id = #{categoryId}
+    </select>
+
+    <select id="selectTimeline" resultMap="BlogMap">
+        SELECT b.id, b.title, b.summary, b.cover, b.category_id, b.tags,
+               b.views, b.like_count, b.recommend, b.published, b.create_time,
+               c.name AS category_name
+        FROM t_blog b
+        LEFT JOIN t_category c ON c.id = b.category_id
+        WHERE b.published = 1 AND b.deleted = 0
+        ORDER BY b.create_time DESC, b.id DESC
+    </select>
+
+    <select id="selectAllTags" resultType="string">
+        SELECT tags FROM t_blog WHERE published = 1 AND deleted = 0 AND tags IS NOT NULL AND tags != ''
+    </select>
+
+    <select id="selectLatest" resultMap="BlogMap">
+        SELECT b.id, b.title, b.summary, b.cover, b.category_id, b.tags,
+               b.views, b.like_count, b.recommend, b.published, b.create_time,
+               c.name AS category_name
+        FROM t_blog b
+        LEFT JOIN t_category c ON c.id = b.category_id
+        ORDER BY b.create_time DESC, b.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <update id="publishDue">
+        UPDATE t_blog
+        SET published = 1, update_time = NOW()
+        WHERE published = 0 AND publish_time IS NOT NULL AND publish_time &lt;= NOW()
+    </update>
+
+    <update id="clearSchedule">
+        UPDATE t_blog SET publish_time = NULL WHERE id = #{id}
+    </update>
+
+    <update id="softDelete">
+        UPDATE t_blog SET deleted = 1, update_time = NOW() WHERE id = #{id}
+    </update>
+
+    <update id="restore">
+        UPDATE t_blog SET deleted = 0, update_time = NOW() WHERE id = #{id}
+    </update>
+
+    <!-- 写作热力图数据源：优先定时发布时间，没有则回退创建时间 -->
+    <select id="selectPublishDates" resultType="java.util.Date">
+        SELECT COALESCE(publish_time, create_time)
+        FROM t_blog
+        WHERE published = 1 AND deleted = 0
+    </select>
+
+</mapper>

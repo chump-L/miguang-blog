@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('分类')"></head>
+<body data-snow="gold">
+<header th:replace="fragments/layout :: header"></header>
+
+<section class="page-hero">
+    <div class="container">
+        <h1>文章分类</h1>
+        <p th:text="'共 ' + ${#lists.size(categories)} + ' 个分类 · ' + ${totalBlog} + ' 篇文章'">分类总览</p>
+    </div>
+</section>
+
+<div class="container">
+    <div class="layout">
+        <main>
+            <div class="link-grid">
+                <a class="link-card" th:each="c : ${categories}" th:href="@{'/category/' + ${c.id}}">
+                    <span class="link-logo" style="display:grid;place-items:center;font-size:23px;background:var(--gold-soft);"
+                          th:text="${c.icon != null and c.icon != ''} ? ${c.icon} : '📂'">📂</span>
+                    <div class="link-info">
+                        <h4 th:text="${c.name}">分类名</h4>
+                        <p th:text="'共 ' + ${c.blogCount} + ' 篇文章'">共 0 篇</p>
+                    </div>
+                </a>
+            </div>
+
+            <div class="empty" th:if="${categories.isEmpty()}" style="margin-top:20px;">
+                <div class="empty-icon">📂</div>
+                <p>还没有创建任何分类</p>
+            </div>
+        </main>
+
+        <aside th:replace="fragments/layout :: sidebar"></aside>
+    </div>
+</div>
+
+<footer th:replace="fragments/layout :: footer"></footer>
+<th:block th:replace="fragments/layout :: floating"></th:block>
+<th:block th:replace="fragments/layout :: playerAndLive2d"></th:block>
+</body>
+</html>

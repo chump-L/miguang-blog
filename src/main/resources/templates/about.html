@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('关于我')"></head>
+<body data-snow="gold">
+<header th:replace="fragments/layout :: header"></header>
+
+<section class="page-hero">
+    <div class="container">
+        <h1>关于我</h1>
+        <p>一个普通程序员，和他的一个小站</p>
+    </div>
+</section>
+
+<div class="container">
+    <div class="layout">
+        <main>
+            <div class="about-hero">
+                <img class="about-avatar" th:src="@{/img/avatar/avatar.jpg}" alt="头像">
+                <div>
+                    <div class="about-name" th:text="${site.author}">小李</div>
+                    <div class="about-role">后端开发 / 业余写点东西</div>
+                    <p class="about-desc">
+                        白天写别人要的业务代码，晚上写自己想写的。<br>
+                        「觅光」这个名字来自一句我很喜欢的话 ——
+                        <b th:text="'「' + ${site.blogSlogan} + '」'">「于无声处听惊雷，于暗夜里觅微光」</b>。<br>
+                        大部分时候写不出什么惊天动地的内容，就是想找个地方，把学到的东西、踩过的坑、
+                        还有一些想不明白的事，慢慢记下来。
+                    </p>
+                    <div class="about-stats">
+                        <div class="about-stat">
+                            <b th:text="${totalBlog}">0</b>
+                            <span>篇文章</span>
+                        </div>
+                        <div class="about-stat">
+                            <b th:text="${#lists.size(tagCloud)}">0</b>
+                            <span>个标签</span>
+                        </div>
+                        <div class="about-stat">
+                            <b>∞</b>
+                            <span>杯咖啡</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 写作热力图（GitHub contributions 风格，数据来自已发布文章的发布时间） -->
+            <div class="widget heatmap-wrap" style="margin-top:20px;">
+                <div class="widget-title">今年的写作记录</div>
+                <div id="heatmap"><div style="font-size:13px;color:var(--ink-3);">热力图加载中…</div></div>
+            </div>
+
+            <!-- 技术栈 -->
+            <div class="widget" style="margin-top:22px;">
+                <div class="widget-title">这个站是怎么搭的</div>
+                <table style="width:100%;border-collapse:collapse;font-size:13.5px;">
+                    <tbody>
+                    <tr><td style="padding:9px 0;color:var(--ink-3);width:110px;">开发工具</td>
+                        <td style="padding:9px 0;">IntelliJ IDEA</td></tr>
+                    <tr><td style="padding:9px 0;color:var(--ink-3);">语言</td>
+                        <td style="padding:9px 0;">Java 8 / HTML / CSS / JavaScript</td></tr>
+                    <tr><td style="padding:9px 0;color:var(--ink-3);">核心框架</td>
+                        <td style="padding:9px 0;">SpringBoot</td></tr>
+                    <tr><td style="padding:9px 0;color:var(--ink-3);">模板引擎</td>
+                        <td style="padding:9px 0;">Thymeleaf</td></tr>
+                    <tr><td style="padding:9px 0;color:var(--ink-3);">持久层</td>
+                        <td style="padding:9px 0;">MyBatis + PageHelper（分页）</td></tr>
+                    <tr><td style="padding:9px 0;color:var(--ink-3);">数据库</td>
+                        <td style="padding:9px 0;">MySQL 8（默认用 H2 内嵌库跑，开箱即用）</td></tr>
+                    <tr><td style="padding:9px 0;color:var(--ink-3);">构建</td>
+                        <td style="padding:9px 0;">Maven</td></tr>
+                    <tr><td style="padding:9px 0;color:var(--ink-3);">前端</td>
+                        <td style="padding:9px 0;">手写 CSS + 原生 JS，无框架依赖</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 功能清单 -->
+            <div class="widget" style="margin-top:20px;">
+                <div class="widget-title">站内都有什么</div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;font-size:13.5px;color:var(--ink-2);">
+                    <div>📝 文章阅读 · 分页 / 搜索 / 最热</div>
+                    <div>📂 分类管理</div>
+                    <div>🏷 标签云聚合</div>
+                    <div>⏳ 时间轴归档</div>
+                    <div>💬 评论楼中楼</div>
+                    <div>✉ 留言板（含博主回复）</div>
+                    <div>🖼 照片墙 + 灯箱</div>
+                    <div>🎵 音乐盒（全站悬浮播放）</div>
+                    <div>🔗 友情链接</div>
+                    <div>❄ 飘落粒子特效</div>
+                    <div>🎎 Live2D 看板娘</div>
+                    <div>⚙ 后台管理（登录拦截 / CRUD / 上传）</div>
+                </div>
+            </div>
+
+            <!-- 联系 -->
+            <div class="widget" style="margin-top:20px;">
+                <div class="widget-title">找我</div>
+                <p style="font-size:13.5px;color:var(--ink-2);line-height:2;">
+                    邮箱：<a th:href="'mailto:' + ${site.authorEmail}" th:text="${site.authorEmail}"
+                            style="color:var(--gold-deep);">mail</a><br>
+                    或者直接在<a th:href="@{/message}" style="color:var(--gold-deep);">留言板</a>说话，我基本都会看。
+                </p>
+            </div>
+        </main>
+
+        <aside th:replace="fragments/layout :: sidebar"></aside>
+    </div>
+</div>
+
+<footer th:replace="fragments/layout :: footer"></footer>
+<th:block th:replace="fragments/layout :: floating"></th:block>
+<th:block th:replace="fragments/layout :: playerAndLive2d"></th:block>
+</body>
+</html>

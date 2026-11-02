@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miguang.blog.mapper.CommentMapper">
+
+    <resultMap id="CommentMap" type="com.miguang.blog.entity.Comment">
+        <id property="id" column="id"/>
+        <result property="blogId" column="blog_id"/>
+        <result property="parentId" column="parent_id"/>
+        <result property="nickname" column="nickname"/>
+        <result property="email" column="email"/>
+        <result property="avatar" column="avatar"/>
+        <result property="content" column="content"/>
+        <result property="isAdmin" column="is_admin"/>
+        <result property="isRead" column="is_read"/>
+        <result property="visible" column="visible"/>
+        <result property="createTime" column="create_time"/>
+        <result property="blogTitle" column="blog_title"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="com.miguang.blog.entity.Comment"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_comment
+            (blog_id, parent_id, nickname, email, avatar, content, is_admin, visible, create_time)
+        VALUES
+            (#{blogId}, #{parentId}, #{nickname}, #{email}, #{avatar}, #{content}, #{isAdmin},
+             <choose><when test="visible != null">#{visible}</when><otherwise>1</otherwise></choose>,
+             #{createTime})
+    </insert>
+
+    <update id="updateVisible">
+        UPDATE t_comment SET visible = #{visible} WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM t_comment WHERE id = #{id}
+    </delete>
+
+    <select id="selectById" resultMap="CommentMap">
+        SELECT * FROM t_comment WHERE id = #{id}
+    </select>
+
+    <!-- 某篇博客的全部评论，楼中楼在 Service 层组装（只取已通过审核的，待审评论在后台管理） -->
+    <select id="selectByBlogId" resultMap="CommentMap">
+        SELECT * FROM t_comment
+        WHERE blog_id = #{blogId} AND visible = 1
+        ORDER BY create_time ASC, id ASC
+    </select>
+
+    <select id="selectPage" parameterType="map" resultMap="CommentMap">
+        SELECT cm.*, b.title AS blog_title
+        FROM t_comment cm
+        LEFT JOIN t_blog b ON b.id = cm.blog_id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (cm.nickname LIKE CONCAT('%', #{keyword}, '%')
+                     OR cm.content LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="blogId != null">AND cm.blog_id = #{blogId}</if>
+            <if test="onlyAdmin != null and onlyAdmin == 1">AND cm.is_admin = 1</if>
+            <if test="onlyVisible != null and onlyVisible == 1">AND cm.visible = 0</if>
+        </where>
+        ORDER BY cm.create_time DESC, cm.id DESC
+    </select>
+
+    <select id="countAll" resultType="int">
+        SELECT COUNT(1) FROM t_comment
+    </select>
+
+    <select id="selectRecent" resultMap="CommentMap">
+        SELECT cm.*, b.title AS blog_title
+        FROM t_comment cm
+        LEFT JOIN t_blog b ON b.id = cm.blog_id
+        WHERE cm.visible = 1
+        ORDER BY cm.create_time DESC, cm.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <delete id="deleteByBlogId">
+        DELETE FROM t_comment WHERE blog_id = #{blogId}
+    </delete>
+
+    <update id="resetParent">
+        UPDATE t_comment SET parent_id = 0 WHERE parent_id = #{parentId}
+    </update>
+
+    <!-- 未读数：只统计游客评论，管理员自己发的天然算已读 -->
+    <select id="countUnread" resultType="int">
+        SELECT COUNT(1) FROM t_comment WHERE is_admin = 0 AND is_read = 0
+    </select>
+
+    <update id="markAllRead">
+        UPDATE t_comment SET is_read = 1 WHERE is_read = 0
+    </update>
+
+    <!-- 待审核评论数（评论先审后显开关用） -->
+    <select id="countPending" resultType="int">
+        SELECT COUNT(1) FROM t_comment WHERE visible = 0
+    </select>
+
+</mapper>

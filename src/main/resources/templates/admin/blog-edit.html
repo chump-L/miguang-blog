@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="admin/layout :: head(${mode == 'add'} ? '写文章' : '编辑文章')"></head>
+<body class="admin-body">
+
+<div class="admin-layout">
+    <aside th:replace="admin/layout :: side(${mode == 'add'} ? 'blogAdd' : 'blog')"></aside>
+
+    <div class="admin-main">
+        <div th:replace="admin/layout :: topbar(${mode == 'add'} ? '<b>写文章</b>' : '<b>编辑文章</b>')"></div>
+
+        <div class="admin-content">
+            <form method="post" th:action="@{${adminBase} + '/blog/save'}" id="blogForm">
+                <!-- CSRF token：普通表单提交带不上 AJAX 请求头，用隐藏字段 -->
+                <input type="hidden" name="_csrf" th:value="${csrfToken}">
+                <!-- 主编辑区 -->
+                <div style="display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start;"
+                     class="edit-grid">
+
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div class="panel-title" th:text="${mode == 'add'} ? '正文' : '编辑正文'">正文</div>
+                            <span style="font-size:12.5px;color:#a0a8b3;">支持 HTML 片段</span>
+                        </div>
+                        <div class="panel-body">
+                            <input type="hidden" name="id" th:value="${blog.id}">
+
+                            <div class="form-item" style="margin-bottom:16px;">
+                                <label>文章标题 <span class="req">*</span></label>
+                                <input class="field" type="text" name="title" th:value="${blog.title}"
+                                       placeholder="给这篇文章起个名字" required maxlength="200"
+                                       style="font-size:15px;font-weight:500;">
+                            </div>
+
+                            <div class="form-item" style="margin-bottom:16px;">
+                                <label>自定义链接（slug）</label>
+                                <input class="field" type="text" name="slug" th:value="${blog.slug}"
+                                       placeholder="如 springboot-upgrade-guide" maxlength="100"
+                                       pattern="[a-z0-9-]*" title="只能包含小写字母、数字和连字符">
+                                <div class="hint">
+                                    填了就能通过 <code>/post/springboot-upgrade-guide</code> 这样的漂亮链接访问，
+                                    对搜索引擎更友好；留空则走默认的 /blog/{id}。只能用小写字母、数字和连字符。
+                                </div>
+                            </div>
+
+                            <div class="form-item">
+                                <label>正文内容</label>
+                                <textarea class="field editor" name="content" data-draft="blog" data-vditor="1"
+                                          th:text="${blog.content}"
+                                          placeholder="从这里开始写作…"></textarea>
+                                <div class="hint">
+                                    所见即所得编辑器（Vditor），支持 Markdown 快捷语法、工具栏、代码高亮，
+                                    <b>直接粘贴图片即可自动上传</b>；正文以 HTML 入库，老文章无缝兼容
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 侧栏设置 -->
+                    <div>
+                        <div class="panel">
+                            <div class="panel-head">
+                                <div class="panel-title">发布设置</div>
+                            </div>
+                            <div class="panel-body">
+                                <div class="form-item" style="margin-bottom:15px;">
+                                    <label>所属分类</label>
+                                    <select class="field" name="categoryId">
+                                        <option value="">未分类</option>
+                                        <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"
+                                                th:selected="${blog.categoryId != null and blog.categoryId == c.id}">分类</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-item" style="margin-bottom:15px;">
+                                    <label>标签</label>
+                                    <input class="field" type="text" name="tags" th:value="${blog.tags}"
+                                           placeholder="用英文逗号分隔，如 Java,SpringBoot">
+                                    <div class="hint">前台会拆成一个个标签片展示</div>
+                                </div>
+
+                                <div class="form-item" style="margin-bottom:15px;">
+                                    <label>状态</label>
+                                    <select class="field" name="published" id="pubSelect">
+                                        <option value="1" th:selected="${blog.published == null or blog.published == 1}">立即发布</option>
+                                        <option value="0" th:selected="${blog.published != null and blog.published == 0 and blog.publishTime == null}">存为草稿</option>
+                                        <option value="2" th:selected="${blog.published != null and blog.published == 0 and blog.publishTime != null}">定时发布</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-item" style="margin-bottom:15px;" id="publishTimeItem"
+                                     th:style="${blog.published != null and blog.published == 0 and blog.publishTime != null} ? '' : 'display:none;'">
+                                    <label>定时发布时间</label>
+                                    <input class="field" type="datetime-local" name="publishTime"
+                                           th:value="${blog.publishTime != null} ? ${#dates.format(blog.publishTime, 'yyyy-MM-dd''T''HH:mm')} : ''">
+                                    <div class="hint">
+                                        到点后系统自动把文章发布上线（对齐 Halo 的定时发布）；
+                                        时间已过则保存后立即发布
+                                    </div>
+                                </div>
+
+                                <div class="form-item">
+                                    <label>首页推荐</label>
+                                    <select class="field" name="recommend">
+                                        <option value="0" th:selected="${blog.recommend == null or blog.recommend == 0}">不推荐</option>
+                                        <option value="1" th:selected="${blog.recommend != null and blog.recommend == 1}">加入推荐位</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-item" style="margin-top:15px;">
+                                    <label>访问密码</label>
+                                    <input class="field" type="text" name="password" th:value="${blog.password}"
+                                           placeholder="留空 = 公开文章" maxlength="64" autocomplete="off">
+                                    <div class="hint">
+                                        设置后访客打开这篇文章要先输密码（对齐 Halo 的文章加密）；
+                                        清空并保存即恢复公开。你和管理员登录后预览免密。
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="panel">
+                            <div class="panel-head">
+                                <div class="panel-title">封面图</div>
+                            </div>
+                            <div class="panel-body">
+                                <div class="upload-box" data-upload data-target="#coverInput" data-preview="#coverPreview">
+                                    <div class="ico">🖼</div>
+                                    <p>点击选择图片，或把图片拖进来</p>
+                                </div>
+                                <input type="hidden" name="cover" id="coverInput" th:value="${blog.cover}">
+                                <div class="upload-preview" th:if="${blog.cover != null and blog.cover != ''}">
+                                    <img id="coverPreview" th:src="${blog.cover}" alt="">
+                                    <span class="path" th:text="${blog.cover}">路径</span>
+                                </div>
+                                <div class="upload-preview" th:unless="${blog.cover != null and blog.cover != ''}">
+                                    <img id="coverPreview" src="" alt="" style="display:none;">
+                                    <span class="path"></span>
+                                </div>
+                                <div class="hint" style="margin-top:10px;">留空则前台不显示封面图</div>
+                            </div>
+                        </div>
+
+                        <div class="panel">
+                            <div class="panel-head">
+                                <div class="panel-title">摘要</div>
+                            </div>
+                            <div class="panel-body">
+                                <textarea class="field" name="summary" rows="5" maxlength="500"
+                                          th:text="${blog.summary}"
+                                          placeholder="留空则自动截取正文前 120 字"></textarea>
+                            </div>
+                        </div>
+
+                        <div class="panel">
+                            <div class="panel-body" style="display:flex;gap:10px;">
+                                <button class="a-btn a-btn-primary" type="submit" style="flex:1;">
+                                    <span th:text="${mode == 'add'} ? '发布文章' : '保存修改'">保存</span>
+                                </button>
+                                <a class="a-btn a-btn-default" th:href="@{${adminBase} + '/blog/list'}">返回</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<th:block th:replace="admin/layout :: foot"></th:block>
+<link rel="stylesheet" th:href="@{/lib/vditor/index.css}">
+<script th:src="@{/lib/vditor/index.min.js}"></script>
+<script>
+    /* 状态联动：选「定时发布」时才显示时间选择框 */
+    (function () {
+        var sel = document.getElementById('pubSelect');
+        var item = document.getElementById('publishTimeItem');
+        if (!sel || !item) return;
+        function sync() {
+            if (sel.value === '2') {
+                item.style.display = '';
+            } else {
+                item.style.display = 'none';
+                var inp = item.querySelector('input');
+                if (inp) inp.value = '';
+            }
+        }
+        sel.addEventListener('change', sync);
+        sync();
+    })();
+</script>
+<style>
+    @media (max-width: 1100px) { .edit-grid { grid-template-columns: 1fr !important; } }
+</style>
+</body>
+</html>

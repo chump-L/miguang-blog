@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('音乐盒')"></head>
+<body data-snow="gold">
+<header th:replace="fragments/layout :: header"></header>
+
+<section class="page-hero">
+    <div class="container">
+        <h1>音乐盒</h1>
+        <p th:text="'共 ' + ${#lists.size(playlist)} + ' 首曲子，边听边看'">戴上耳机</p>
+    </div>
+</section>
+
+<div class="container">
+    <div class="layout layout-full">
+        <main>
+            <div class="music-box">
+                <!-- 播放器 -->
+                <div class="music-player">
+                    <img class="music-cover" id="music-cover" src="/img/cover/01.jpg" alt="封面">
+                    <div class="music-now">
+                        <h3 id="music-title" th:text="${playlist.isEmpty()} ? '暂无曲目' : ${playlist[0].title}">曲名</h3>
+                        <p id="music-artist" th:text="${playlist.isEmpty()} ? '请到后台添加' : ${playlist[0].artist}">歌手</p>
+                    </div>
+
+                    <div class="music-progress">
+                        <div class="progress-bar" id="progress-bar">
+                            <div class="progress-fill" id="progress-fill"></div>
+                        </div>
+                        <div class="progress-time">
+                            <span id="time-current">00:00</span>
+                            <span id="time-total">00:00</span>
+                        </div>
+                    </div>
+
+                    <div class="music-controls">
+                        <button id="btn-mode" title="循环模式">↻</button>
+                        <button id="btn-prev" title="上一首">⏮</button>
+                        <button class="main" id="btn-play" title="播放 / 暂停">▶</button>
+                        <button id="btn-next" title="下一首">⏭</button>
+                        <button title="我的是无声的浪漫" style="cursor:default;opacity:.5;">♬</button>
+                    </div>
+
+                    <!-- 歌词区：随播放滚动高亮，点击某行可跳转 -->
+                    <div class="lyrics" id="lyrics">
+                        <div class="lyrics-inner" id="lyricsInner">
+                            <div class="lyrics-line lyrics-empty">🎵 纯音乐，请欣赏</div>
+                        </div>
+                    </div>
+
+                    <p style="font-size:12px;color:var(--ink-4);margin-top:14px;line-height:1.8;">
+                        提示：浏览器会拦截自动播放，点一下播放键即可。<br>
+                        切页会带着进度继续播，左下角还能遥控；有歌词的曲子歌词会跟着滚。
+                    </p>
+                </div>
+
+                <!-- 播放列表 -->
+                <div class="playlist">
+                    <div class="playlist-head">
+                        播放列表
+                        <span style="font-size:12px;color:var(--ink-3);font-weight:400;"
+                              th:text="' (' + ${#lists.size(playlist)} + ')'">(0)</span>
+                    </div>
+                    <div class="playlist-item" th:each="m, st : ${playlist}">
+                        <span class="pl-no" th:text="${st.count}">1</span>
+                        <div class="pl-info">
+                            <div class="pl-title" th:text="${m.title}">曲名</div>
+                            <div class="pl-artist" th:text="${m.artist}">歌手</div>
+                        </div>
+                        <span class="wave" style="display:none;">
+                            <i></i><i></i><i></i><i></i>
+                        </span>
+                    </div>
+
+                    <div th:if="${playlist.isEmpty()}" style="padding:24px 0;color:var(--ink-3);font-size:13.5px;text-align:center;">
+                        播放列表是空的，去后台「音乐盒」加几首吧
+                    </div>
+                </div>
+            </div>
+
+            <div class="widget" style="margin-top:22px;">
+                <div class="widget-title">关于这些曲子</div>
+                <p style="font-size:13.5px;color:var(--ink-2);line-height:2;">
+                    本站音乐盒用的是原生 HTML5 Audio 自己实现的播放器：封面旋转、进度拖拽、
+                    列表循环 / 单曲循环、上一首下一首、全站悬浮小播放器，全部零第三方依赖。<br>
+                    曲子取自 <b>SoundHelix</b> 的公开演示曲目，仅用于功能演示；
+                    换成自己的歌只要在后台把 <code style="background:var(--paper-2);padding:1px 6px;border-radius:4px;">url</code>
+                    指向对应的音频地址即可。
+                </p>
+            </div>
+        </main>
+    </div>
+</div>
+
+<footer th:replace="fragments/layout :: footer"></footer>
+<th:block th:replace="fragments/layout :: floating"></th:block>
+<th:block th:replace="fragments/layout :: playerAndLive2d"></th:block>
+</body>
+</html>

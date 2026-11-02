@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="admin/layout :: head('回收站')"></head>
+<body class="admin-body">
+
+<div class="admin-layout">
+    <aside th:replace="admin/layout :: side('blog')"></aside>
+
+    <div class="admin-main">
+        <div th:replace="admin/layout :: topbar('<b>回收站</b>')"></div>
+
+        <div class="admin-content">
+
+            <div class="panel" style="border-color:#f0dfb2;background:#fdfaf1;">
+                <div class="panel-body" style="padding:12px 20px;font-size:13.5px;color:#8a6d2b;">
+                    🗑 回收站里的文章前台不可见。可随时「恢复」；「彻底删除」会连带文章下所有评论且不可恢复。
+                    <a th:href="@{${adminBase} + '/blog/list'}" style="color:var(--gold-deep);margin-left:6px;">← 返回文章列表</a>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="table-wrap">
+                    <table class="tbl">
+                        <thead>
+                        <tr>
+                            <th style="width:52px;">ID</th>
+                            <th>标题</th>
+                            <th style="width:110px;">分类</th>
+                            <th style="width:86px;">原状态</th>
+                            <th style="width:150px;">最后更新</th>
+                            <th style="width:180px;">操作</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="b : ${pageResult.list}">
+                            <td style="color:#a0a8b3;" th:text="${b.id}">1</td>
+                            <td class="col-title">
+                                <div class="tbl-title-cell">
+                                    <div class="txt"><b th:text="${b.title}">标题</b>
+                                        <small th:text="${b.summary}">摘要</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge gray" th:text="${b.categoryName} ?: '未分类'">未分类</span>
+                            </td>
+                            <td>
+                                <span class="badge green" th:if="${b.published == 1}">已发布</span>
+                                <span class="badge gray" th:unless="${b.published == 1}">草稿</span>
+                            </td>
+                            <td class="col-mini" th:text="${T(com.miguang.blog.common.TimeUtils).ymd(b.updateTime)}">日期</td>
+                            <td>
+                                <div class="ops">
+                                    <button class="a-btn a-btn-primary a-btn-sm rc-restore"
+                                            th:attr="data-id=${b.id}">恢复</button>
+                                    <button class="a-btn a-btn-danger a-btn-sm rc-purge"
+                                            th:attr="data-id=${b.id},data-name=${b.title}">彻底删除</button>
+                                </div>
+                            </td>
+                        </tr>
+
+                        <tr th:if="${pageResult.list.isEmpty()}">
+                            <td colspan="6">
+                                <div class="a-empty">
+                                    <div class="ico">🗑</div>
+                                    <p>回收站是空的</p>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 分页 -->
+                <div class="a-pagination" th:if="${pageResult.pages > 1}">
+                    <a th:classappend="${!pageResult.hasPrev} ? 'disabled' : ''"
+                       th:href="@{${adminBase} + '/blog/recycle'(page=${pageResult.pageNum - 1},size=${pageResult.pageSize})}">上一页</a>
+                    <a th:each="p : ${#numbers.sequence(1, pageResult.pages)}"
+                       th:classappend="${p == pageResult.pageNum} ? 'active' : ''"
+                       th:href="@{${adminBase} + '/blog/recycle'(page=${p},size=${pageResult.pageSize})}"
+                       th:text="${p}">1</a>
+                    <a th:classappend="${!pageResult.hasNext} ? 'disabled' : ''"
+                       th:href="@{${adminBase} + '/blog/recycle'(page=${pageResult.pageNum + 1},size=${pageResult.pageSize})}">下一页</a>
+                    <span class="info" th:text="'共 ' + ${pageResult.total} + ' 条'">共 0 条</span>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<th:block th:replace="admin/layout :: foot"></th:block>
+<script>
+    function rcPost(url, id, okMsg) {
+        fetch(window.ADMIN_BASE + url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+                'X-CSRF-Token': (document.querySelector('meta[name="csrf-token"]') || {}).content || ''
+            },
+            body: 'id=' + encodeURIComponent(id)
+        }).then(function (r) { return r.json(); }).then(function (res) {
+            if (res.code === 200) { alert(okMsg || res.msg); location.reload(); }
+            else { alert(res.msg || '操作失败'); }
+        });
+    }
+    document.querySelectorAll('.rc-restore').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            rcPost('/blog/restore', btn.getAttribute('data-id'), '已恢复，可回文章列表查看');
+        });
+    });
+    document.querySelectorAll('.rc-purge').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (!confirm('确定彻底删除「' + btn.getAttribute('data-name') + '」吗？\n文章和它下面的所有评论都会被删除，不可恢复！')) return;
+            rcPost('/blog/purge', btn.getAttribute('data-id'), '已彻底删除');
+        });
+    });
+</script>
+</body>
+</html>

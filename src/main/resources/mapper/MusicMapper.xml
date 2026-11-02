@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miguang.blog.mapper.MusicMapper">
+
+    <resultMap id="MusicMap" type="com.miguang.blog.entity.Music">
+        <id property="id" column="id"/>
+        <result property="title" column="title"/>
+        <result property="artist" column="artist"/>
+        <result property="cover" column="cover"/>
+        <result property="url" column="url"/>
+        <result property="lyrics" column="lyrics"/>
+        <result property="sortOrder" column="sort_order"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="com.miguang.blog.entity.Music"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_music (title, artist, cover, url, lyrics, sort_order)
+        VALUES (#{title}, #{artist}, #{cover}, #{url}, #{lyrics}, #{sortOrder})
+    </insert>
+
+    <update id="update" parameterType="com.miguang.blog.entity.Music">
+        UPDATE t_music
+        <set>
+            <if test="title != null">title = #{title},</if>
+            <if test="artist != null">artist = #{artist},</if>
+            <if test="cover != null">cover = #{cover},</if>
+            <if test="url != null">url = #{url},</if>
+            <if test="lyrics != null">lyrics = #{lyrics},</if>
+            <if test="sortOrder != null">sort_order = #{sortOrder},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM t_music WHERE id = #{id}
+    </delete>
+
+    <select id="selectById" resultMap="MusicMap">
+        SELECT * FROM t_music WHERE id = #{id}
+    </select>
+
+    <select id="selectAll" resultMap="MusicMap">
+        SELECT * FROM t_music ORDER BY sort_order ASC, id ASC
+    </select>
+
+</mapper>

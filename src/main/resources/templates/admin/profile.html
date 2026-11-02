@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="admin/layout :: head('个人资料')"></head>
+<body class="admin-body">
+
+<div class="admin-layout">
+    <aside th:replace="admin/layout :: side('profile')"></aside>
+
+    <div class="admin-main">
+        <div th:replace="admin/layout :: topbar('<b>个人资料</b>')"></div>
+
+        <div class="admin-content">
+            <div style="display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start;"
+                 class="prof-grid">
+
+                <!-- 资料 -->
+                <div class="panel">
+                    <div class="panel-head"><div class="panel-title">基本资料</div></div>
+                    <form id="profileForm" data-ajax="/profile/save" data-after="reload">
+                        <div class="panel-body">
+                            <div class="form-grid two" style="margin-bottom:16px;">
+                                <div class="form-item">
+                                    <label>登录账号</label>
+                                    <input class="field" type="text" th:value="${user.username}" disabled>
+                                    <div class="hint">账号不可修改</div>
+                                </div>
+                                <div class="form-item">
+                                    <label>昵称</label>
+                                    <input class="field" type="text" name="nickname" th:value="${user.nickname}"
+                                           maxlength="50" placeholder="显示在评论区">
+                                </div>
+                            </div>
+
+                            <div class="form-item" style="margin-bottom:16px;">
+                                <label>邮箱</label>
+                                <input class="field" type="email" name="email" th:value="${user.email}"
+                                       maxlength="100" placeholder="miguang@example.com">
+                            </div>
+
+                            <div class="form-item" style="margin-bottom:16px;">
+                                <label>个人简介</label>
+                                <textarea class="field" name="intro" rows="4" maxlength="500"
+                                          th:text="${user.intro}"
+                                          placeholder="写点介绍自己的话"></textarea>
+                            </div>
+
+                            <div class="form-item">
+                                <label>头像地址</label>
+                                <input class="field" type="text" name="avatar" th:value="${user.avatar}"
+                                       maxlength="255" placeholder="/img/avatar/avatar.jpg">
+                                <div class="hint">留空则评论时用昵称首字的色块头像</div>
+                            </div>
+                        </div>
+                        <div class="panel-body" style="border-top:1px solid #eef1f5;padding:15px 20px;">
+                            <button class="a-btn a-btn-primary" type="submit">保存资料</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- 右侧 -->
+                <div>
+                    <div class="panel">
+                        <div class="panel-head"><div class="panel-title">当前头像</div></div>
+                        <div class="panel-body" style="text-align:center;">
+                            <img th:if="${user.avatar != null and user.avatar != ''}" th:src="${user.avatar}"
+                                 style="width:100px;height:100px;border-radius:50%;object-fit:cover;"
+                                 alt="头像">
+                            <span th:unless="${user.avatar != null and user.avatar != ''}"
+                                  style="display:inline-grid;place-items:center;width:100px;height:100px;border-radius:50%;
+                                         background:linear-gradient(135deg,#e6b054,#cf9330);color:#fff;font-size:36px;font-weight:600;"
+                                  th:text="${user.nickname != null} ? ${T(com.miguang.blog.common.Utils).firstChar(user.nickname)} : '李'">李</span>
+                            <div style="margin-top:12px;font-size:13px;color:#8b95a3;"
+                                 th:text="'登录账号：' + ${user.username}">账号</div>
+                        </div>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-head"><div class="panel-title">修改密码</div></div>
+                        <form id="pwdForm">
+                            <div class="panel-body">
+                                <div class="form-item" style="margin-bottom:14px;">
+                                    <label>原密码</label>
+                                    <input class="field" type="password" name="oldPassword" required
+                                           id="oldPwd" placeholder="当前密码">
+                                </div>
+                                <div class="form-item" style="margin-bottom:14px;">
+                                    <label>新密码</label>
+                                    <input class="field" type="password" name="newPassword" required
+                                           id="newPwd" minlength="6" placeholder="至少 6 位">
+                                </div>
+                                <div class="form-item">
+                                    <label>确认新密码</label>
+                                    <input class="field" type="password" required
+                                           id="newPwd2" placeholder="再输一遍">
+                                </div>
+                                <div class="hint" style="margin-top:10px;color:#c2606a;">
+                                    改完密码需要重新登录
+                                </div>
+                            </div>
+                            <div class="panel-body" style="border-top:1px solid #eef1f5;padding:15px 20px;">
+                                <button class="a-btn a-btn-primary" type="submit" style="width:100%;">修改密码</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-head"><div class="panel-title">账号信息</div></div>
+                        <div class="panel-body" style="font-size:13px;color:#4a5563;line-height:2;">
+                            角色：<span class="badge gold" th:text="${user.role}">admin</span><br>
+                            创建时间：<span th:text="${T(com.miguang.blog.common.TimeUtils).ymd(user.createTime)}">日期</span><br>
+                            登录状态：Session 保存，2 小时过期
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<th:block th:replace="admin/layout :: foot"></th:block>
+<script>
+    document.getElementById('pwdForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var o = document.getElementById('oldPwd').value;
+        var n = document.getElementById('newPwd').value;
+        var n2 = document.getElementById('newPwd2').value;
+        if (n !== n2) { aToast('两次输入的新密码不一致', 'err'); return; }
+        if (n.length < 6) { aToast('新密码至少 6 位', 'err'); return; }
+
+        aPost(ADMIN_BASE + '/password', { oldPassword: o, newPassword: n }).then(function (res) {
+            if (res.code === 200) {
+                aToast('密码修改成功，即将重新登录', 'ok');
+                setTimeout(function () { location.href = ADMIN_BASE + '/logout'; }, 1200);
+            } else {
+                aToast(res.msg || '修改失败', 'err');
+            }
+        }).catch(function () { aToast('网络异常', 'err'); });
+    });
+</script>
+<style>
+    @media (max-width: 1100px) { .prof-grid { grid-template-columns: 1fr !important; } }
+</style>
+</body>
+</html>

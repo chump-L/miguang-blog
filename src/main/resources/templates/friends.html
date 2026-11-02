@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('友情链接')"></head>
+<body data-snow="gold">
+<header th:replace="fragments/layout :: header"></header>
+
+<section class="page-hero">
+    <div class="container">
+        <h1>友情链接</h1>
+        <p th:text="'和 ' + ${#lists.size(links)} + ' 个有趣的人交换了主页'">朋友们</p>
+    </div>
+</section>
+
+<div class="container">
+    <div class="layout">
+        <main>
+            <div class="link-grid" th:if="${!links.isEmpty()}">
+                <a class="link-card" th:each="l : ${links}" th:href="${l.url}" target="_blank" rel="noopener noreferrer">
+                    <img class="link-logo" th:src="${l.logo}" th:alt="${l.name}"
+                         onerror="this.style.display='none'">
+                    <div class="link-info">
+                        <h4 th:text="${l.name}">站点名</h4>
+                        <p th:text="${l.description}">站点描述</p>
+                    </div>
+                </a>
+            </div>
+
+            <div class="empty" th:if="${links.isEmpty()}">
+                <div class="empty-icon">🔗</div>
+                <p>还没有添加友情链接</p>
+            </div>
+
+            <div class="widget" style="margin-top:22px;">
+                <div class="widget-title">申请友链</div>
+                <p style="font-size:13.5px;color:var(--ink-2);line-height:2;">
+                    欢迎交换友链。麻烦满足这几条：<br>
+                    ① 站点有持续更新的原创内容，不是采集站；<br>
+                    ② 已加上本站链接。<br>
+                    填写下面的表单提交申请，博主审核通过后就会出现在上面 ✨
+                </p>
+                <form id="friend-apply-form" style="margin-top:16px;">
+                    <div class="form-row" style="grid-template-columns:1fr;">
+                        <input class="input" type="text" name="name" placeholder="站点名称 *" maxlength="50">
+                    </div>
+                    <div class="form-row" style="grid-template-columns:1fr;">
+                        <input class="input" type="url" name="url" placeholder="站点地址，如 https://example.com *" maxlength="255">
+                    </div>
+                    <div class="form-row" style="grid-template-columns:1fr;">
+                        <input class="input" type="text" name="description" placeholder="站点描述（一句话介绍你的站）*" maxlength="200">
+                    </div>
+                    <div class="form-row" style="grid-template-columns:1fr;">
+                        <input class="input" type="url" name="logo" placeholder="站点 Logo / 头像地址（可选）" maxlength="255">
+                    </div>
+                    <div class="form-foot" style="margin-top:4px;">
+                        <span class="form-tip">提交后需博主人工审核，不会立刻展示</span>
+                        <button type="submit" class="btn btn-primary">提交申请</button>
+                    </div>
+                </form>
+            </div>
+        </main>
+
+        <aside th:replace="fragments/layout :: sidebar"></aside>
+    </div>
+</div>
+
+<footer th:replace="fragments/layout :: footer"></footer>
+<th:block th:replace="fragments/layout :: floating"></th:block>
+<th:block th:replace="fragments/layout :: playerAndLive2d"></th:block>
+</body>
+</html>

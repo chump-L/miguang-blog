@@ -1,0 +1,25 @@
+# ===== 构建产物 =====
+target/
+
+# ===== 运行时数据（个人内容不进版本库） =====
+logs/
+data/
+upload/
+*.log
+*.pid
+
+# ===== IDE =====
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# ===== 系统文件 =====
+.DS_Store
+Thumbs.db
+
+# ===== JVM 崩溃转储 =====
+hs_err_pid*.log
+replay_pid*.log

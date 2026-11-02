@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="admin/layout :: head('音乐盒')"></head>
+<body class="admin-body">
+
+<div class="admin-layout">
+    <aside th:replace="admin/layout :: side('music')"></aside>
+
+    <div class="admin-main">
+        <div th:replace="admin/layout :: topbar('<b>音乐盒</b>')"></div>
+
+        <div class="admin-content">
+            <div class="panel">
+                <div class="panel-head">
+                    <div class="panel-title">播放列表</div>
+                    <div>
+                        <button class="a-btn a-btn-default" data-modal="uploadModal" onclick="resetUpload()">⇪ 批量上传</button>
+                        <button class="a-btn a-btn-primary" data-modal="musicModal" onclick="resetMusicForm()">＋ 添加曲目</button>
+                    </div>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="tbl">
+                        <thead>
+                        <tr>
+                            <th style="width:56px;">ID</th>
+                            <th style="width:70px;">封面</th>
+                            <th style="width:220px;">曲名</th>
+                            <th style="width:180px;">歌手</th>
+                            <th>音频地址</th>
+                            <th style="width:70px;">排序</th>
+                            <th style="width:160px;">操作</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="m : ${playlist}">
+                            <td style="color:#a0a8b3;" th:text="${m.id}">1</td>
+                            <td>
+                                <img class="cover-mini" style="width:40px;height:40px;border-radius:8px;"
+                                     th:if="${m.cover != null}" th:src="${m.cover}" alt="">
+                            </td>
+                            <td><b th:text="${m.title}">曲名</b>
+                                <span th:if="${m.lyrics != null and !m.lyrics.isEmpty()}"
+                                      style="font-size:10.5px;color:#cf9330;border:1px solid #e6d3ac;border-radius:4px;padding:0 4px;margin-left:6px;">词</span>
+                            </td>
+                            <td style="color:#8b95a3;" th:text="${m.artist}">歌手</td>
+                            <td style="font-size:12.5px;color:#3f6da8;word-break:break-all;" th:text="${m.url}">地址</td>
+                            <td style="color:#8b95a3;" th:text="${m.sortOrder}">0</td>
+                            <td>
+                                <div class="ops">
+                                    <button class="a-btn a-btn-default a-btn-sm"
+                                            data-edit="/music/get"
+                                            th:attr="data-id=${m.id},data-form='musicForm',data-target='musicModal'"
+                                            onclick="document.getElementById('musicModalTitle').textContent='编辑曲目'">编辑</button>
+                                    <button class="a-btn a-btn-danger a-btn-sm"
+                                            th:attr="data-id=${m.id},data-name=${m.title},
+                                                     data-del='/music/delete'">删除</button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr th:if="${playlist.isEmpty()}">
+                            <td colspan="7">
+                                <div class="a-empty">
+                                    <div class="ico">🎵</div>
+                                    <p>播放列表是空的</p>
+                                    <button class="a-btn a-btn-primary" data-modal="musicModal" onclick="resetMusicForm()">添加第一首</button>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head"><div class="panel-title">说明</div></div>
+                <div class="panel-body" style="font-size:13.5px;color:#4a5563;line-height:2;">
+                    <b>推荐用「批量上传」</b>：选中多个 mp3 一次性导入，自动读取文件内嵌的
+                    ID3 标签（歌名 / 歌手 / 封面图）；没有标签的按文件名
+                    <code style="background:#f4f5f7;padding:1px 6px;border-radius:4px;">歌名 - 歌手.mp3</code>
+                    解析。文件保存在 <code style="background:#f4f5f7;padding:1px 6px;border-radius:4px;">upload/music/</code>，通过 <code style="background:#f4f5f7;padding:1px 6px;border-radius:4px;">/upload/music/xxx.mp3</code> 访问。<br>
+                    手动添加时音频地址必须填浏览器能访问的 URL（/upload/... /music/... 或远程直链），
+                    <b>不要填本地磁盘路径</b>（如 D:\...），那种地址网页播放不了。<br>
+                    歌词可在保存后点「编辑」补充 LRC；封面建议正方形，前台会做成唱片旋转效果。
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="musicModal">
+    <div class="modal-box">
+        <div class="modal-head">
+            <h3 id="musicModalTitle">添加曲目</h3>
+            <button class="modal-close" data-modal-close="musicModal">✕</button>
+        </div>
+        <form id="musicForm" data-ajax="/music/save" data-after="reload">
+            <div class="modal-body">
+                <input type="hidden" name="id">
+                <div class="form-grid two" style="margin-bottom:15px;">
+                    <div class="form-item">
+                        <label>曲名 <span class="req">*</span></label>
+                        <input class="field" type="text" name="title" required maxlength="100" placeholder="夜的钢琴曲">
+                    </div>
+                    <div class="form-item">
+                        <label>歌手 / 作者</label>
+                        <input class="field" type="text" name="artist" maxlength="100" placeholder="石进">
+                    </div>
+                </div>
+
+                <div class="form-item" style="margin-bottom:15px;">
+                    <label>音频地址 <span class="req">*</span></label>
+                    <input class="field" type="text" name="url" required maxlength="255" placeholder="/music/track1.mp3">
+                </div>
+
+                <div class="form-item" style="margin-bottom:15px;">
+                    <label>封面地址</label>
+                    <input class="field" type="text" name="cover" maxlength="255" placeholder="/img/cover/01.jpg">
+                </div>
+
+                <div class="form-item" style="margin-bottom:15px;">
+                    <label>歌词（LRC 格式，可留空）</label>
+                    <textarea class="field" name="lyrics" rows="7"
+                              style="font-family:ui-monospace,Consolas,monospace;font-size:12.5px;line-height:1.8;"
+                              placeholder="[00:00.00]第一行歌词&#10;[00:12.50]第二行歌词&#10;（不带时间戳也可以，按纯文本展示）"></textarea>
+                </div>
+
+                <div class="form-item">
+                    <label>排序</label>
+                    <input class="field" type="number" name="sortOrder" value="0">
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button class="a-btn a-btn-default" type="button" data-modal-close="musicModal">取消</button>
+                <button class="a-btn a-btn-primary" type="submit">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 批量上传弹窗 -->
+<div class="modal" id="uploadModal">
+    <div class="modal-box" style="max-width:560px;">
+        <div class="modal-head">
+            <h3>批量上传音乐</h3>
+            <button class="modal-close" data-modal-close="uploadModal">✕</button>
+        </div>
+        <div class="modal-body">
+            <div id="uploadDrop"
+                 style="border:2px dashed #d5dbe3;border-radius:10px;padding:28px 20px;text-align:center;cursor:pointer;transition:all .2s;"
+                 onclick="document.getElementById('mp3Input').click()">
+                <div style="font-size:30px;">🎵</div>
+                <p style="margin:8px 0 2px;font-size:14px;color:#2d3748;"><b>点击选择 mp3 文件</b>（可多选）</p>
+                <p style="margin:0;font-size:12px;color:#8b95a3;">自动读取歌名 / 歌手 / 封面，文件名按「歌名 - 歌手.mp3」也能识别</p>
+            </div>
+            <input type="file" id="mp3Input" accept=".mp3,audio/mpeg" multiple style="display:none;">
+
+            <div id="fileList" style="margin-top:12px;display:none;">
+                <div style="font-size:12.5px;color:#8b95a3;margin-bottom:6px;" id="fileSummary"></div>
+                <div id="fileNameBox"
+                     style="max-height:130px;overflow-y:auto;font-size:12.5px;line-height:1.9;background:#f8f9fb;border-radius:8px;padding:8px 12px;color:#4a5563;"></div>
+            </div>
+
+            <div id="uploadResult" style="margin-top:12px;display:none;">
+                <div style="font-size:13px;font-weight:600;margin-bottom:6px;" id="resultSummary"></div>
+                <div id="resultBox"
+                     style="max-height:200px;overflow-y:auto;font-size:12.5px;line-height:2;background:#f8f9fb;border-radius:8px;padding:8px 12px;"></div>
+            </div>
+        </div>
+        <div class="modal-foot">
+            <button class="a-btn a-btn-default" type="button" data-modal-close="uploadModal">关闭</button>
+            <button class="a-btn a-btn-primary" id="btnUpload" onclick="doUpload()" disabled>开始上传</button>
+        </div>
+    </div>
+</div>
+
+<th:block th:replace="admin/layout :: foot"></th:block>
+<script>
+    var picked = [];
+
+    function resetUpload() {
+        picked = [];
+        document.getElementById('mp3Input').value = '';
+        document.getElementById('fileList').style.display = 'none';
+        document.getElementById('uploadResult').style.display = 'none';
+        document.getElementById('btnUpload').disabled = true;
+        document.getElementById('btnUpload').textContent = '开始上传';
+    }
+
+    document.getElementById('mp3Input').addEventListener('change', function () {
+        picked = Array.prototype.slice.call(this.files || []);
+        renderPicked();
+    });
+
+    function renderPicked() {
+        var box = document.getElementById('fileList');
+        if (!picked.length) {
+            box.style.display = 'none';
+            document.getElementById('btnUpload').disabled = true;
+            return;
+        }
+        var total = 0, lines = [];
+        picked.forEach(function (f) {
+            total += f.size;
+            lines.push('· ' + f.name + ' <span style="color:#a0a8b3">(' + (f.size / 1048576).toFixed(1) + ' MB)</span>');
+        });
+        document.getElementById('fileSummary').textContent = '已选 ' + picked.length + ' 个文件，共 ' + (total / 1048576).toFixed(1) + ' MB';
+        document.getElementById('fileNameBox').innerHTML = lines.join('<br>');
+        box.style.display = 'block';
+        document.getElementById('btnUpload').disabled = false;
+    }
+
+    function doUpload() {
+        if (!picked.length) return;
+        var btn = document.getElementById('btnUpload');
+        btn.disabled = true;
+        btn.textContent = '上传中…';
+        var fd = new FormData();
+        picked.forEach(function (f) { fd.append('files', f); });
+        fetch(ADMIN_BASE + '/music/upload', { method: 'POST', body: fd })
+            .then(function (res) { return res.json(); })
+            .then(function (json) {
+                var list = (json && json.data) || [];
+                var lines = list.map(function (r) {
+                    var color = r.status === 'ok' ? '#2f855a' : (r.status === 'skip' ? '#b7791f' : '#c53030');
+                    var icon = r.status === 'ok' ? '✓' : (r.status === 'skip' ? '⏭' : '✕');
+                    var name = r.title ? ('<b>' + r.title + '</b>' + (r.artist ? ' - ' + r.artist : '')) : r.file;
+                    return '<span style="color:' + color + ';font-weight:600;">' + icon + '</span> ' + name
+                        + ' <span style="color:#8b95a3">· ' + (r.message || '') + '</span>';
+                });
+                document.getElementById('resultSummary').textContent = json.msg || '导入完成';
+                document.getElementById('resultBox').innerHTML = lines.join('<br>') || (json.msg || '');
+                document.getElementById('uploadResult').style.display = 'block';
+                btn.textContent = '上传完成，点此刷新列表';
+                btn.disabled = false;
+                btn.onclick = function () { location.reload(); };
+            })
+            .catch(function (e) {
+                alert('上传失败：' + e);
+                btn.disabled = false;
+                btn.textContent = '开始上传';
+            });
+    }
+
+    function resetMusicForm() {
+        var f = document.getElementById('musicForm');
+        f.reset();
+        f.querySelector('[name=id]').value = '';
+        f.querySelector('[name=sortOrder]').value = '0';
+        document.getElementById('musicModalTitle').textContent = '添加曲目';
+    }
+</script>
+</body>
+</html>

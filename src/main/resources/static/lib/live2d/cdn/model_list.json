@@ -1,0 +1,10 @@
+{
+    "models": [
+        "Potion-Maker/Pio",
+        "Potion-Maker/Tia"
+    ],
+    "messages": [
+        "我是 Pio 酱，来自 Potion Maker ~",
+        "我是 Tia 酱，Pio 的姐姐哦 ~"
+    ]
+}

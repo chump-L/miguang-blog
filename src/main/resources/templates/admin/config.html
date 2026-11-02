@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="admin/layout :: head('系统设置')"></head>
+<body class="admin-body">
+
+<div class="admin-layout">
+    <aside th:replace="admin/layout :: side('config')"></aside>
+
+    <div class="admin-main">
+        <div th:replace="admin/layout :: topbar('<b>系统设置</b>')"></div>
+
+        <div class="admin-content">
+            <div class="panel">
+                <div class="panel-head"><div class="panel-title">文件存放路径</div></div>
+                <div class="panel-body">
+                    <div class="form-item" style="margin-bottom:6px;">
+                        <label>上传根目录（音乐、图片等文件都存在这里）</label>
+                        <input class="field" type="text" id="uploadPath" th:value="${uploadPath}"
+                               placeholder="例如：D:/blog-files 或 ./upload">
+                    </div>
+                    <p style="font-size:12.5px;color:#8b95a3;margin:0 0 14px;line-height:1.8;">
+                        当前实际路径：<code id="absPath"
+                            style="background:#f4f5f7;padding:1px 6px;border-radius:4px;" th:text="${absPath}">绝对路径</code><br>
+                        当前目录：<b th:text="${fileCount}">0</b> 个文件，约
+                        <b><span id="sizeMb" th:attr="data-bytes=${fileBytes}">0</span> MB</b>。
+                        支持相对路径（相对程序运行目录）和绝对路径；修改保存后<b>无需重启立即生效</b>。
+                    </p>
+
+                    <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;color:#4a5563;cursor:pointer;margin-bottom:16px;">
+                        <input type="checkbox" id="migrate" checked>
+                        同时把旧目录里的历史文件复制到新目录（推荐勾选；只复制不删除，确认新目录正常后可手动清理旧目录）
+                    </label>
+
+                    <div style="display:flex;gap:10px;align-items:center;">
+                        <button class="a-btn a-btn-primary" id="btnSave" onclick="saveConfig()">保存设置</button>
+                        <span id="saveMsg" style="font-size:13px;"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head"><div class="panel-title">互动设置</div></div>
+                <div class="panel-body">
+                    <label style="display:flex;align-items:center;gap:10px;font-size:13.5px;color:#4a5563;cursor:pointer;">
+                        <input type="checkbox" id="commentAudit" th:checked="${commentAudit}">
+                        <span><b>评论先审后显</b>：开启后，访客的新评论先进入待审队列，你在后台「通过」后才会展示（对齐 OneBlog 的评论审核）</span>
+                    </label>
+                    <div style="display:flex;gap:10px;align-items:center;margin-top:12px;">
+                        <button class="a-btn a-btn-primary" id="btnAudit" onclick="saveAudit()">保存开关</button>
+                        <span id="auditMsg" style="font-size:13px;"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head"><div class="panel-title">打赏设置</div></div>
+                <div class="panel-body">
+                    <p style="font-size:12.5px;color:#8b95a3;margin:0 0 14px;">
+                        上传微信 / 支付宝收款码后，前台文章页会出现「打赏」按钮；两张都留空则不显示。
+                    </p>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;" class="reward-grid">
+                        <div>
+                            <label style="font-size:13px;color:#4a5563;display:block;margin-bottom:6px;">微信收款码</label>
+                            <div class="upload-box" data-upload data-target="#rewardWechatInput" data-preview="#rewardWechatPreview">
+                                <div class="ico">💰</div>
+                                <p>点击上传微信收款码图片</p>
+                            </div>
+                            <input type="hidden" id="rewardWechatInput" th:value="${rewardWechat}">
+                            <img id="rewardWechatPreview" th:if="${rewardWechat != null and rewardWechat != ''}"
+                                 th:src="${rewardWechat}" alt="" class="upload-preview" style="max-width:140px;max-height:140px;margin-top:8px;border-radius:8px;">
+                            <input class="field" type="text" placeholder="或直接粘贴图片地址"
+                                   onchange="document.getElementById('rewardWechatInput').value=this.value" th:value="${rewardWechat}" style="margin-top:8px;">
+                        </div>
+                        <div>
+                            <label style="font-size:13px;color:#4a5563;display:block;margin-bottom:6px;">支付宝收款码</label>
+                            <div class="upload-box" data-upload data-target="#rewardAlipayInput" data-preview="#rewardAlipayPreview">
+                                <div class="ico">💰</div>
+                                <p>点击上传支付宝收款码图片</p>
+                            </div>
+                            <input type="hidden" id="rewardAlipayInput" th:value="${rewardAlipay}">
+                            <img id="rewardAlipayPreview" th:if="${rewardAlipay != null and rewardAlipay != ''}"
+                                 th:src="${rewardAlipay}" alt="" class="upload-preview" style="max-width:140px;max-height:140px;margin-top:8px;border-radius:8px;">
+                            <input class="field" type="text" placeholder="或直接粘贴图片地址"
+                                   onchange="document.getElementById('rewardAlipayInput').value=this.value" th:value="${rewardAlipay}" style="margin-top:8px;">
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:10px;align-items:center;margin-top:14px;">
+                        <button class="a-btn a-btn-primary" id="btnReward" onclick="saveReward()">保存打赏设置</button>
+                        <span id="rewardMsg" style="font-size:13px;"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head"><div class="panel-title">内容安全</div></div>
+                <div class="panel-body">
+                    <label style="font-size:13px;color:#4a5563;display:block;margin-bottom:6px;">
+                        评论 / 留言敏感词库（逗号或换行分隔，<b>留空 = 不启用</b>；管理员发言不受限）
+                    </label>
+                    <textarea class="field" id="sensitiveWords" rows="4" placeholder="例如：&#10;垃圾广告&#10;刷单, 加微信"
+                              style="resize:vertical;" th:text="${sensitiveWords}"></textarea>
+                    <div style="display:flex;gap:10px;align-items:center;margin-top:10px;">
+                        <button class="a-btn a-btn-primary" id="btnSensitive" onclick="saveSensitive()">保存词库</button>
+                        <span id="sensitiveMsg" style="font-size:13px;"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head"><div class="panel-title">站点公告</div></div>
+                <div class="panel-body">
+                    <label style="font-size:13px;color:#4a5563;display:block;margin-bottom:6px;">
+                        显示在所有页面顶部，访客可手动关闭（本会话内不再弹出）；<b>留空 = 不显示</b>
+                    </label>
+                    <input class="field" type="text" id="siteNotice" th:value="${siteNotice}"
+                           placeholder="例如：博客迁移完毕，老链接均已 301 到新地址 ✨" maxlength="200">
+                    <div style="display:flex;gap:10px;align-items:center;margin-top:10px;">
+                        <button class="a-btn a-btn-primary" id="btnNotice" onclick="saveNotice()">保存公告</button>
+                        <span id="noticeMsg" style="font-size:13px;"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head"><div class="panel-title">统计代码</div></div>
+                <div class="panel-body">
+                    <label style="font-size:13px;color:#4a5563;display:block;margin-bottom:6px;">
+                        第三方统计代码（百度统计 / Google Analytics / Umami 等，整段粘贴）；<b>留空 = 不启用</b>
+                    </label>
+                    <textarea class="field" id="analyticsCode" rows="5" style="resize:vertical;font-family:Consolas,monospace;"
+                              placeholder="例如：&#10;&lt;script&gt;var _hmt=_hmt||[];(function(){var hm=document.createElement('script');hm.src='https://hm.baidu.com/hm.js?xxxx';var s=document.getElementsByTagName('script')[0];s.parentNode.insertBefore(hm,s);})();&lt;/script&gt;"
+                              th:text="${analyticsCode}"></textarea>
+                    <p style="font-size:12.5px;color:#8b95a3;margin:6px 0 10px;">
+                        代码会原样注入所有前台页面底部，保存后即时生效；仅站长可修改，请只粘贴自己信任的统计脚本。
+                    </p>
+                    <div style="display:flex;gap:10px;align-items:center;">
+                        <button class="a-btn a-btn-primary" id="btnAnalytics" onclick="saveAnalytics()">保存统计代码</button>
+                        <span id="analyticsMsg" style="font-size:13px;"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head"><div class="panel-title">数据备份</div></div>
+                <div class="panel-body">
+                    <p style="font-size:12.5px;color:#8b95a3;margin:0 0 14px;line-height:1.8;">
+                        一键把全部业务数据（用户、文章、评论、留言、配置等 10 张表）打包成 JSON 压缩包下载，
+                        人能直接读、跨 H2 / MySQL 通用。<b>不包含</b>上传目录里的图片和音乐文件，重要站点请把
+                        <code style="background:#f4f5f7;padding:1px 6px;border-radius:4px;" th:text="${absPath}">上传目录</code>
+                        一并另行备份。
+                    </p>
+                    <a class="a-btn a-btn-primary" th:href="@{${adminBase} + '/backup/download'}">⬇ 下载数据备份 (zip)</a>
+                    <div style="border-top:1px solid #eee6d6;margin:16px 0 14px;"></div>
+                    <p style="font-size:12.5px;color:#8b95a3;margin:0 0 10px;line-height:1.8;">
+                        从备份 zip 恢复：<b style="color:#c53030;">会清空并覆盖当前库里的全部业务数据</b>（用户/文章/评论等 10 张表），
+                        不可撤销，请先下载当前备份再操作。仅支持本系统导出的备份格式。
+                    </p>
+                    <input type="file" id="importFile" accept=".zip" style="font-size:13px;">
+                    <div style="display:flex;gap:10px;align-items:center;margin-top:10px;">
+                        <button class="a-btn a-btn-danger" id="btnImport" onclick="importBackup()">⬆ 从备份恢复（覆盖现有数据）</button>
+                        <span id="importMsg" style="font-size:13px;"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head"><div class="panel-title">说明</div></div>
+                <div class="panel-body" style="font-size:13.5px;color:#4a5563;line-height:2;">
+                    · 路径修改保存在数据库 <code style="background:#f4f5f7;padding:1px 6px;border-radius:4px;">t_config</code> 表，
+                    比改 application.yml 灵活：后台随时改、即时生效、重启后依然有效。<br>
+                    · <code style="background:#f4f5f7;padding:1px 6px;border-radius:4px;">/upload/**</code>
+                    的访问路径不变，改的只是文件在磁盘上的存放位置，文章里的图片和音乐链接不会失效。<br>
+                    · 勾选迁移时旧文件是「复制」过去，旧目录不动；确认新目录可用后再手动删旧的，避免误删丢文件。<br>
+                    · 目标目录需要有写入权限，保存前会自动做可写检测。
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<th:block th:replace="admin/layout :: foot"></th:block>
+<script>
+    var sizeEl = document.getElementById('sizeMb');
+    var bytes = parseInt(sizeEl.getAttribute('data-bytes') || '0', 10);
+    sizeEl.textContent = (bytes / 1048576).toFixed(1);
+
+    function saveAudit() {
+        var btn = document.getElementById('btnAudit');
+        var msg = document.getElementById('auditMsg');
+        btn.disabled = true;
+        msg.style.color = '#8b95a3';
+        msg.textContent = '保存中…';
+        fetch(ADMIN_BASE + '/config/commentAudit', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+            body: 'enabled=' + document.getElementById('commentAudit').checked
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (json) {
+            msg.style.color = json.code === 200 ? '#2f855a' : '#c53030';
+            msg.textContent = json.msg || (json.code === 200 ? '已保存' : '保存失败');
+            btn.disabled = false;
+        })
+        .catch(function (e) { msg.style.color = '#c53030'; msg.textContent = '请求失败：' + e; btn.disabled = false; });
+    }
+
+    function saveReward() {
+        var btn = document.getElementById('btnReward');
+        var msg = document.getElementById('rewardMsg');
+        btn.disabled = true;
+        msg.style.color = '#8b95a3';
+        msg.textContent = '保存中…';
+        var body = 'rewardWechat=' + encodeURIComponent(document.getElementById('rewardWechatInput').value)
+                 + '&rewardAlipay=' + encodeURIComponent(document.getElementById('rewardAlipayInput').value);
+        fetch(ADMIN_BASE + '/config/reward', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+            body: body
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (json) {
+            msg.style.color = json.code === 200 ? '#2f855a' : '#c53030';
+            msg.textContent = json.msg || (json.code === 200 ? '已保存' : '保存失败');
+            if (json.code === 200) setTimeout(function () { location.reload(); }, 900);
+            btn.disabled = false;
+        })
+        .catch(function (e) { msg.style.color = '#c53030'; msg.textContent = '请求失败：' + e; btn.disabled = false; });
+    }
+
+    function saveSensitive() {
+        var btn = document.getElementById('btnSensitive');
+        var msg = document.getElementById('sensitiveMsg');
+        btn.disabled = true;
+        msg.style.color = '#8b95a3';
+        msg.textContent = '保存中…';
+        fetch(ADMIN_BASE + '/config/sensitive', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+            body: 'words=' + encodeURIComponent(document.getElementById('sensitiveWords').value)
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (json) {
+            msg.style.color = json.code === 200 ? '#2f855a' : '#c53030';
+            msg.textContent = json.msg || (json.code === 200 ? '已保存' : '保存失败');
+            btn.disabled = false;
+        })
+        .catch(function (e) { msg.style.color = '#c53030'; msg.textContent = '请求失败：' + e; btn.disabled = false; });
+    }
+
+    function saveNotice() {
+        var btn = document.getElementById('btnNotice');
+        var msg = document.getElementById('noticeMsg');
+        btn.disabled = true;
+        msg.style.color = '#8b95a3';
+        msg.textContent = '保存中…';
+        fetch(ADMIN_BASE + '/config/notice', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+            body: 'notice=' + encodeURIComponent(document.getElementById('siteNotice').value)
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (json) {
+            msg.style.color = json.code === 200 ? '#2f855a' : '#c53030';
+            msg.textContent = json.msg || (json.code === 200 ? '已保存' : '保存失败');
+            btn.disabled = false;
+        })
+        .catch(function (e) { msg.style.color = '#c53030'; msg.textContent = '请求失败：' + e; btn.disabled = false; });
+    }
+
+    function saveAnalytics() {
+        var btn = document.getElementById('btnAnalytics');
+        var msg = document.getElementById('analyticsMsg');
+        btn.disabled = true;
+        msg.style.color = '#8b95a3';
+        msg.textContent = '保存中…';
+        fetch(ADMIN_BASE + '/config/analytics', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+            body: 'code=' + encodeURIComponent(document.getElementById('analyticsCode').value)
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (json) {
+            msg.style.color = json.code === 200 ? '#2f855a' : '#c53030';
+            msg.textContent = json.msg || (json.code === 200 ? '已保存' : '保存失败');
+            btn.disabled = false;
+        })
+        .catch(function (e) { msg.style.color = '#c53030'; msg.textContent = '请求失败：' + e; btn.disabled = false; });
+    }
+
+    function importBackup() {
+        var input = document.getElementById('importFile');
+        var btn = document.getElementById('btnImport');
+        var msg = document.getElementById('importMsg');
+        if (!input.files || !input.files.length) {
+            msg.style.color = '#c53030';
+            msg.textContent = '请先选择备份 zip 文件';
+            return;
+        }
+        if (!confirm('⚠️ 恢复会清空并覆盖当前数据库里的全部业务数据，不可撤销！\n确定已下载当前备份并要继续吗？')) return;
+        btn.disabled = true;
+        msg.style.color = '#8b95a3';
+        msg.textContent = '上传恢复中，请勿关闭页面…';
+        var fd = new FormData();
+        fd.append('file', input.files[0]);
+        fetch(ADMIN_BASE + '/backup/import', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            body: fd
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (json) {
+            if (json.code === 200) {
+                msg.style.color = '#2f855a';
+                msg.textContent = json.msg + '，页面即将刷新';
+                setTimeout(function () { location.reload(); }, 1500);
+            } else {
+                msg.style.color = '#c53030';
+                msg.textContent = json.msg || '恢复失败';
+            }
+            btn.disabled = false;
+        })
+        .catch(function (e) { msg.style.color = '#c53030'; msg.textContent = '请求失败：' + e; btn.disabled = false; });
+    }
+</script>
+<style>
+    @media (max-width: 900px) { .reward-grid { grid-template-columns: 1fr !important; } }
+</style>
+<script>
+    function saveConfig() {
+        var btn = document.getElementById('btnSave');
+        var msg = document.getElementById('saveMsg');
+        btn.disabled = true;
+        msg.style.color = '#8b95a3';
+        msg.textContent = '保存中…';
+        var body = 'uploadPath=' + encodeURIComponent(document.getElementById('uploadPath').value)
+                 + '&migrate=' + (document.getElementById('migrate').checked ? 'true' : 'false');
+        fetch(ADMIN_BASE + '/config/save', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'},
+            body: body
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (json) {
+            if (json.code === 200) {
+                msg.style.color = '#2f855a';
+                msg.textContent = json.msg;
+                setTimeout(function () { location.reload(); }, 1200);
+            } else {
+                msg.style.color = '#c53030';
+                msg.textContent = json.msg || '保存失败';
+            }
+            btn.disabled = false;
+        })
+        .catch(function (e) {
+            msg.style.color = '#c53030';
+            msg.textContent = '请求失败：' + e;
+            btn.disabled = false;
+        });
+    }
+</script>
+</body>
+</html>

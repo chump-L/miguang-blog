@@ -1,0 +1,20 @@
+{
+  "name": "觅光 · 个人博客",
+  "short_name": "觅光",
+  "description": "于无声处听惊雷，于暗夜里觅微光。",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#faf7f0",
+  "theme_color": "#cf9330",
+  "icons": [
+    {
+      "src": "/img/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

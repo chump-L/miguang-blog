@@ -1,0 +1,139 @@
+server:
+  port: 8080
+  # 文本响应 gzip 压缩：HTML/CSS/JS/JSON 体积降 60%+，对 SEO 排名也有正向影响
+  compression:
+    enabled: true
+    min-response-size: 1KB
+    mime-types: text/html,text/css,text/javascript,application/javascript,application/json,image/svg+xml,text/xml,application/xml
+  servlet:
+    session:
+      tracking-modes: cookie      # 只用 Cookie 跟踪会话，避免 URL 上挂 ;jsessionid
+      timeout: 120m
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+  tomcat:
+    uri-encoding: UTF-8
+
+spring:
+  profiles:
+    active: mysql       # 默认连本机 MySQL（库 miguang_blog，账号见下方 mysql profile）
+                        # 想免数据库直接跑，改成 h2 即可
+  mvc:
+    static-path-pattern: /**
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          max-age: 1d             # 静态资源（css/js/img）浏览器缓存 1 天，二次访问不走网络
+      chain:
+        strategy:
+          content:
+            enabled: true          # 内容指纹：模板里 @{/js/main.js} 自动带 ?v=hash，
+            paths: /**             # 改版后老访客立即拿到新文件，不再被 1 天缓存卡住
+  thymeleaf:
+    cache: true                       # 生产开启模板缓存（每次请求不再重新解析）；本地改页面调试时临时改回 false
+    encoding: UTF-8
+    mode: HTML
+    prefix: classpath:/templates/
+    suffix: .html
+  servlet:
+    multipart:
+      max-file-size: 50MB        # 单个 mp3 一般 3~12MB，留足余量
+      max-request-size: 800MB    # 批量上传整张专辑
+
+# 邮件通知（可选）：不配置 host 时评论邮件提醒功能静默关闭，一切正常。
+# 以 QQ 邮箱为例（password 填"授权码"，不是登录密码）：
+# spring.mail.host: smtp.qq.com
+# spring.mail.port: 465
+# spring.mail.username: you@qq.com
+# spring.mail.password: xxxxxxxx
+# spring.mail.properties.mail.smtp.ssl.enable: true
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.miguang.blog.entity
+  configuration:
+    map-underscore-to-camel-case: true     # 下划线转驼峰
+    jdbc-type-for-null: NULL
+    call-setters-on-nulls: true            # 返回 Map 时保留 null 字段
+
+pagehelper:
+  helper-dialect: mysql
+  reasonable: true                         # 页码越界时自动纠正
+  support-methods-arguments: true
+  params: count=countSql
+
+# 觅光博客自定义配置
+miguang:
+  blog-name: 觅光
+  blog-slogan: 于无声处听惊雷，于暗夜里觅微光
+  author: 小李
+  author-email: miguang@example.com
+  icp: 京ICP备00000000号
+  launch-date: 2026-09-17                   # 建站日期（页脚"已运行 X 天"用）
+  upload-path: ./upload/                    # 图片上传落盘目录
+  page-size: 6                              # 前台每页博客数
+  admin-path: admin                         # 后台路径前缀（启动级配置）：
+                                            # 改成 "my-secret" 后后台就是 /my-secret/login，
+                                            # 拦截器、控制器、模板链接全部自动跟随。
+                                            # 修改后需重启应用。
+  site-url: ""                              # 站点对外 URL（如 https://blog.example.com，结尾不带斜杠）。
+                                            # 配置后详情页输出 og:url / og:image / canonical，
+                                            # 社交平台分享才有缩略图卡片；本地开发留空即可。
+
+logging:
+  level:
+    root: info
+    com.miguang.blog: info            # 生产用 info（debug 会把每条 SQL 打到控制台+日志文件，
+                                      # 磁盘增长快且拖慢请求；本地排查问题时临时改回 debug）
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: ./logs/miguang-blog.log
+
+---
+# ============ 开发环境：H2 内嵌数据库（文件模式，数据可持久化） ============
+# 注意：Boot 2.4+ 的多文档配置里，profile 匹配改用 spring.config.activate.on-profile，
+# 数据源初始化脚本也迁移到了 spring.sql.init.*（老的 datasource.schema 已废弃）。
+spring:
+  config:
+    activate:
+      on-profile: h2
+  datasource:
+    driver-class-name: org.h2.Driver
+    url: jdbc:h2:file:./data/miguangdb;MODE=MySQL;DATABASE_TO_UPPER=FALSE;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password: ""
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/schema.sql
+      continue-on-error: false
+  h2:
+    console:
+      enabled: true                # 访问 http://localhost:8080/h2-console 可看表
+      path: /h2-console
+
+---
+# ============ 生产环境：MySQL 5.7 / 8 ============
+# 前置条件：数据库 miguang_blog 需已存在（执行 sql/miguang_mysql.sql 即可）。
+# 表结构由下面的 schema-mysql.sql 自动维护，全部 IF NOT EXISTS，重复启动不会清数据。
+spring:
+  config:
+    activate:
+      on-profile: mysql
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://127.0.0.1:3306/miguang_blog?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    # 支持环境变量覆盖，部署时不改配置文件：DB_USER / DB_PASS，缺省回落本地开发账号
+    username: ${DB_USER:root}
+    password: ${DB_PASS:root}
+  sql:
+    init:
+      mode: always
+      # 注意：MySQL 5.7 不支持 CREATE INDEX IF NOT EXISTS，
+      # 所以不能复用给 H2 用的 db/schema.sql，这里单独走一份。
+      schema-locations: classpath:db/schema-mysql.sql
+      continue-on-error: false

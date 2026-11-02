@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="admin/layout :: head('友情链接')"></head>
+<body class="admin-body">
+
+<div class="admin-layout">
+    <aside th:replace="admin/layout :: side('friend')"></aside>
+
+    <div class="admin-main">
+        <div th:replace="admin/layout :: topbar('<b>友情链接</b>')"></div>
+
+        <div class="admin-content">
+            <div class="panel">
+                <div class="panel-head">
+                    <div class="panel-title">全部友链</div>
+                    <button class="a-btn a-btn-primary" data-modal="linkModal" onclick="resetLinkForm()">＋ 新增友链</button>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="tbl">
+                        <thead>
+                        <tr>
+                            <th style="width:56px;">ID</th>
+                            <th style="width:70px;">头像</th>
+                            <th style="width:180px;">站点名称</th>
+                            <th>站点地址</th>
+                            <th style="width:220px;">描述</th>
+                            <th style="width:70px;">排序</th>
+                            <th style="width:90px;">状态</th>
+                            <th style="width:210px;">操作</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="l : ${links}">
+                            <td style="color:#a0a8b3;" th:text="${l.id}">1</td>
+                            <td>
+                                <img class="cover-mini" style="width:40px;height:40px;border-radius:8px;"
+                                     th:if="${l.logo != null}" th:src="${l.logo}" alt="">
+                            </td>
+                            <td><b th:text="${l.name}">站点名</b></td>
+                            <td>
+                                <a th:href="${l.url}" target="_blank" rel="noopener"
+                                   style="font-size:13px;color:#3f6da8;" th:text="${l.url}">地址</a>
+                            </td>
+                            <td class="col-mini" th:text="${l.description}">描述</td>
+                            <td style="color:#8b95a3;" th:text="${l.sortOrder}">0</td>
+                            <td>
+                                <span class="badge blue" th:if="${l.status == null or l.status == 1}">已上架</span>
+                                <span class="badge gold" th:if="${l.status != null and l.status == 0}">待审核</span>
+                            </td>
+                            <td>
+                                <div class="ops">
+                                    <button class="a-btn a-btn-default a-btn-sm" th:if="${l.status != null and l.status == 0}"
+                                            th:attr="data-fstatus=1,data-id=${l.id}">通过</button>
+                                    <button class="a-btn a-btn-default a-btn-sm" th:if="${l.status == null or l.status == 1}"
+                                            th:attr="data-fstatus=0,data-id=${l.id}">下架</button>
+                                    <button class="a-btn a-btn-default a-btn-sm"
+                                            data-edit="/friend/get"
+                                            th:attr="data-id=${l.id},data-form='linkForm',data-target='linkModal'"
+                                            onclick="document.getElementById('linkModalTitle').textContent='编辑友链'">编辑</button>
+                                    <button class="a-btn a-btn-danger a-btn-sm"
+                                            th:attr="data-id=${l.id},data-name=${l.name},
+                                                     data-del='/friend/delete'">删除</button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr th:if="${links.isEmpty()}">
+                            <td colspan="8">
+                                <div class="a-empty">
+                                    <div class="ico">🔗</div>
+                                    <p>还没有添加友链</p>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="linkModal">
+    <div class="modal-box">
+        <div class="modal-head">
+            <h3 id="linkModalTitle">新增友链</h3>
+            <button class="modal-close" data-modal-close="linkModal">✕</button>
+        </div>
+        <form id="linkForm" data-ajax="/friend/save" data-after="reload">
+            <div class="modal-body">
+                <input type="hidden" name="id">
+                <div class="form-grid two">
+                    <div class="form-item">
+                        <label>站点名称 <span class="req">*</span></label>
+                        <input class="field" type="text" name="name" required maxlength="50" placeholder="某某的博客">
+                    </div>
+                    <div class="form-item">
+                        <label>排序</label>
+                        <input class="field" type="number" name="sortOrder" value="0">
+                    </div>
+                </div>
+                <div class="form-item" style="margin:15px 0;">
+                    <label>站点地址 <span class="req">*</span></label>
+                    <input class="field" type="url" name="url" required maxlength="255" placeholder="https://example.com">
+                </div>
+                <div class="form-item" style="margin-bottom:15px;">
+                    <label>头像 / Logo 地址</label>
+                    <input class="field" type="text" name="logo" maxlength="255" placeholder="/img/friend/01.svg">
+                </div>
+                <div class="form-item">
+                    <label>站点描述</label>
+                    <input class="field" type="text" name="description" maxlength="200" placeholder="一句话介绍">
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button class="a-btn a-btn-default" type="button" data-modal-close="linkModal">取消</button>
+                <button class="a-btn a-btn-primary" type="submit">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<th:block th:replace="admin/layout :: foot"></th:block>
+<script>
+    function resetLinkForm() {
+        var f = document.getElementById('linkForm');
+        f.reset();
+        f.querySelector('[name=id]').value = '';
+        f.querySelector('[name=sortOrder]').value = '0';
+        document.getElementById('linkModalTitle').textContent = '新增友链';
+    }
+
+    /* 审核：通过上架 / 下架 */
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('[data-fstatus]') : null;
+        if (!btn) return;
+        var id = btn.getAttribute('data-id');
+        var status = btn.getAttribute('data-fstatus');
+        fetch(window.ADMIN_BASE + '/friend/status', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+                'X-CSRF-Token': (document.querySelector('meta[name="csrf-token"]') || {}).content || ''
+            },
+            body: 'id=' + encodeURIComponent(id) + '&status=' + encodeURIComponent(status)
+        }).then(function (r) { return r.json(); }).then(function (res) {
+            if (res.code === 200) { location.reload(); }
+            else { alert(res.msg || '操作失败'); }
+        });
+    });
+</script>
+</body>
+</html>

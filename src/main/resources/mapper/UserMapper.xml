@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miguang.blog.mapper.UserMapper">
+
+    <resultMap id="UserMap" type="com.miguang.blog.entity.User">
+        <id property="id" column="id"/>
+        <result property="username" column="username"/>
+        <result property="password" column="password"/>
+        <result property="nickname" column="nickname"/>
+        <result property="avatar" column="avatar"/>
+        <result property="email" column="email"/>
+        <result property="intro" column="intro"/>
+        <result property="role" column="role"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="com.miguang.blog.entity.User"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_user (username, password, nickname, avatar, email, intro, role, create_time)
+        VALUES (#{username}, #{password}, #{nickname}, #{avatar}, #{email}, #{intro}, #{role}, #{createTime})
+    </insert>
+
+    <select id="selectByUsername" resultMap="UserMap">
+        SELECT * FROM t_user WHERE username = #{username}
+    </select>
+
+    <select id="selectById" resultMap="UserMap">
+        SELECT * FROM t_user WHERE id = #{id}
+    </select>
+
+    <update id="update" parameterType="com.miguang.blog.entity.User">
+        UPDATE t_user
+        <set>
+            <if test="password != null and password != ''">password = #{password},</if>
+            <if test="nickname != null">nickname = #{nickname},</if>
+            <if test="avatar != null">avatar = #{avatar},</if>
+            <if test="email != null">email = #{email},</if>
+            <if test="intro != null">intro = #{intro},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <select id="countAll" resultType="int">
+        SELECT COUNT(1) FROM t_user
+    </select>
+
+</mapper>

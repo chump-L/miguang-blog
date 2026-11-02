@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('时间轴')"></head>
+<body data-snow="gold">
+<header th:replace="fragments/layout :: header"></header>
+
+<section class="page-hero">
+    <div class="container">
+        <h1>时间轴</h1>
+        <p th:text="'从 ' + ${#lists.size(archives)} + ' 个月里，翻出 ' + ${total} + ' 篇文章'">时光倒流</p>
+    </div>
+</section>
+
+<div class="container">
+    <div class="layout">
+        <main>
+            <div class="timeline" th:if="${!archives.isEmpty()}">
+                <div class="tl-group" th:each="arc : ${archives}">
+                    <span class="tl-dot"></span>
+                    <div class="tl-month">
+                        <span th:text="${#strings.substring(arc.month,0,4)} + ' 年 ' + ${#strings.substring(arc.month,5,7)} + ' 月'">2026 年 09 月</span>
+                        <small th:text="${arc.count} + ' 篇'">0 篇</small>
+                    </div>
+                    <div class="tl-items">
+                        <a class="tl-item" th:each="b : ${arc.blogs}" th:href="@{'/blog/' + ${b.id}}">
+                            <span class="tl-date" th:text="${T(com.miguang.blog.common.TimeUtils).ymd(b.createTime)}">2026-09-17</span>
+                            <span class="tl-title" th:text="${b.title}">标题</span>
+                            <span style="font-size:12px;color:var(--ink-4);white-space:nowrap;"
+                                  th:text="'👁 ' + ${b.views}">0</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="empty" th:if="${archives.isEmpty()}">
+                <div class="empty-icon">⏳</div>
+                <p>还没有任何文章</p>
+            </div>
+        </main>
+
+        <aside th:replace="fragments/layout :: sidebar"></aside>
+    </div>
+</div>
+
+<footer th:replace="fragments/layout :: footer"></footer>
+<th:block th:replace="fragments/layout :: floating"></th:block>
+<th:block th:replace="fragments/layout :: playerAndLive2d"></th:block>
+</body>
+</html>

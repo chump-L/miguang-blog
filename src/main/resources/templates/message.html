@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('留言板')"></head>
+<body data-snow="gold">
+<header th:replace="fragments/layout :: header"></header>
+
+<section class="page-hero">
+    <div class="container">
+        <h1>留言板</h1>
+        <p th:text="'已经有 ' + ${messageTotal} + ' 条留言了'">说点什么</p>
+    </div>
+</section>
+
+<div class="container">
+    <div class="layout">
+        <main>
+            <div class="msg-wall-note">
+                <span style="font-size:18px;">💬</span>
+                <span>不用注册，想说啥说啥。看到有意思的留言我会回的 —— 顺便，别刷屏。</span>
+            </div>
+
+            <section class="comments" style="margin-top:0;">
+                <h3 class="comments-title">
+                    写留言
+                    <span style="font-size:12.5px;color:var(--ink-3);font-weight:400;">（支持楼中楼）</span>
+                </h3>
+
+                <form class="comment-form" id="message-form">
+                    <div class="form-row" style="grid-template-columns:1fr;">
+                        <input class="input" type="text" name="nickname" placeholder="你的昵称（可留空）" maxlength="30">
+                    </div>
+                    <textarea class="textarea" name="content" placeholder="想对博主说点什么…" maxlength="1000"></textarea>
+                    <div class="captcha-row" th:unless="${isAdmin}">
+                        <input class="input" name="captcha" placeholder="算术验证码" maxlength="4" autocomplete="off">
+                        <img class="captcha-img" src="/api/captcha" alt="验证码，点击刷新" title="看不清？点击刷新"
+                             onclick="this.src='/api/captcha?t='+Date.now()">
+                    </div>
+                    <div class="form-foot">
+                        <span class="form-tip">
+                            <span th:if="${isAdmin}">✅ 你已登录，将以「博主」身份留言</span>
+                            <span th:unless="${isAdmin}">留言会公开显示 🌿</span>
+                        </span>
+                        <button type="submit" class="btn btn-primary">发布留言</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="comments" style="margin-top:22px;">
+                <h3 class="comments-title">
+                    全部留言
+                    <span class="comments-count" th:text="${#lists.size(messages)}">0</span>
+                </h3>
+
+                <div th:if="${!messages.isEmpty()}">
+                    <th:block th:replace="~{fragments/layout :: messageNodes(${messages})}"></th:block>
+                </div>
+                <div th:if="${messages.isEmpty()}" style="text-align:center;padding:40px 0;color:var(--ink-3);font-size:14px;">
+                    🌱 还没有人留言，抢个沙发？
+                </div>
+            </section>
+        </main>
+
+        <aside th:replace="fragments/layout :: sidebar"></aside>
+    </div>
+</div>
+
+<footer th:replace="fragments/layout :: footer"></footer>
+<th:block th:replace="fragments/layout :: floating"></th:block>
+<th:block th:replace="fragments/layout :: playerAndLive2d"></th:block>
+</body>
+</html>

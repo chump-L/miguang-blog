@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('搜索')"></head>
+<body data-snow="gold">
+<header th:replace="fragments/layout :: header"></header>
+
+<section class="page-hero">
+    <div class="container">
+        <h1>搜索</h1>
+        <p th:if="${keyword != null and keyword != ''}"
+           th:text="|含「${keyword}」的文章，共 ${pageResult.total} 篇|">搜索结果</p>
+        <p th:unless="${keyword != null and keyword != ''}">输入关键字，找你想看的那一篇</p>
+
+        <!-- 搜索框 -->
+        <form class="search-big" th:action="@{/search}" method="get">
+            <input type="search" name="keyword" th:value="${keyword}"
+                   placeholder="搜索标题、摘要、正文或标签…" autocomplete="off">
+            <button type="submit">搜一下</button>
+        </form>
+    </div>
+</section>
+
+<div class="container">
+    <div class="layout">
+        <main>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:20px;">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                    <h2 style="font-family:var(--font-serif);font-size:21px;font-weight:700;"
+                        th:text="${keyword != null and keyword != ''} ? '「' + ${keyword} + '」的结果' : '全部文章'">全部文章</h2>
+                    <span style="font-size:12.5px;color:var(--ink-3);"
+                          th:text="|共 ${pageResult.total} 篇|">共 0 篇</span>
+                </div>
+                <div style="display:flex;gap:7px;">
+                    <a class="btn btn-sm" th:classappend="${orderBy == 'new'} ? 'btn-primary' : 'btn-ghost'"
+                       th:href="@{/search(keyword=${keyword},orderBy='new')}">最新</a>
+                    <a class="btn btn-sm" th:classappend="${orderBy == 'hot'} ? 'btn-primary' : 'btn-ghost'"
+                       th:href="@{/search(keyword=${keyword},orderBy='hot')}">最热</a>
+                </div>
+            </div>
+
+            <div class="post-list" th:if="${!pageResult.list.isEmpty()}">
+                <article class="post" th:each="blog : ${pageResult.list}">
+                    <a class="post-cover" th:href="@{'/blog/' + ${blog.id}}">
+                        <img th:src="${blog.cover != null and !blog.cover.isEmpty() ? blog.cover : '/img/cover/01.jpg'}" th:alt="${blog.title}" loading="lazy">
+                    </a>
+                    <div class="post-body">
+                        <h3 class="post-title">
+                            <a th:href="@{'/blog/' + ${blog.id}}" th:text="${blog.title}">文章标题</a>
+                        </h3>
+                        <p class="post-summary" th:text="${blog.summary}">摘要</p>
+                        <div class="post-foot">
+                            <div class="post-meta">
+                                <span th:text="|📅 ${T(com.miguang.blog.common.TimeUtils).ymd(blog.createTime)}|">日期</span>
+                                <span th:if="${blog.categoryName != null}" th:text="|📂 ${blog.categoryName}|">分类</span>
+                                <span th:text="|👁 ${blog.views}|">浏览</span>
+                                <span th:text="|💬 ${blog.commentCount}|">评论</span>
+                            </div>
+                            <div class="post-tags" th:if="${blog.tagArray.length > 0}">
+                                <a class="tag-chip" th:each="t : ${blog.tagArray}"
+                                   th:href="@{/tags(tag=${t})}" th:text="${t}">Java</a>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            </div>
+
+            <div class="empty" th:if="${pageResult.list.isEmpty()}">
+                <div class="empty-icon">🔍</div>
+                <p th:text="${keyword != null and keyword != ''} ? '没有找到和「' + ${keyword} + '」有关的文章' : '还没有任何文章'">暂无内容</p>
+                <a class="btn btn-primary" style="margin-top:18px;" th:href="@{/}">回到首页</a>
+            </div>
+
+            <nav class="pagination" th:if="${pageResult.pages > 1}">
+                <a th:classappend="${!pageResult.hasPrev} ? 'disabled' : ''"
+                   th:href="@{/search(page=${pageResult.pageNum - 1},keyword=${keyword},orderBy=${orderBy})}">上一页</a>
+
+                <a th:each="p : ${#numbers.sequence(1, pageResult.pages)}"
+                   th:classappend="${p == pageResult.pageNum} ? 'active' : ''"
+                   th:href="@{/search(page=${p},keyword=${keyword},orderBy=${orderBy})}"
+                   th:text="${p}">1</a>
+
+                <a th:classappend="${!pageResult.hasNext} ? 'disabled' : ''"
+                   th:href="@{/search(page=${pageResult.pageNum + 1},keyword=${keyword},orderBy=${orderBy})}">下一页</a>
+
+                <span class="info" th:text="|第 ${pageResult.pageNum} / ${pageResult.pages} 页|">第 1 页</span>
+            </nav>
+        </main>
+
+        <aside th:replace="fragments/layout :: sidebar"></aside>
+    </div>
+</div>
+
+<footer th:replace="fragments/layout :: footer"></footer>
+<th:block th:replace="fragments/layout :: floating"></th:block>
+<th:block th:replace="fragments/layout :: playerAndLive2d"></th:block>
+</body>
+</html>

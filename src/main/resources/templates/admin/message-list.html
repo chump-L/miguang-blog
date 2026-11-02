@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="admin/layout :: head('留言管理')"></head>
+<body class="admin-body">
+
+<div class="admin-layout">
+    <aside th:replace="admin/layout :: side('message')"></aside>
+
+    <div class="admin-main">
+        <div th:replace="admin/layout :: topbar('<b>留言管理</b>')"></div>
+
+        <div class="admin-content">
+            <div class="panel">
+                <div class="panel-head">
+                    <form class="filter-bar" method="get" th:action="@{${adminBase} + '/message/list'}" style="flex:1;">
+                        <input class="field grow" type="text" name="keyword" placeholder="按昵称 / 留言内容搜索…"
+                               th:value="${keyword}">
+                        <button class="a-btn a-btn-primary" type="submit">查询</button>
+                        <a class="a-btn a-btn-default" th:href="@{${adminBase} + '/message/list'}">重置</a>
+                    </form>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="tbl">
+                        <thead>
+                        <tr>
+                            <th style="width:56px;">ID</th>
+                            <th>留言内容</th>
+                            <th style="width:86px;">楼层</th>
+                            <th style="width:150px;">时间</th>
+                            <th style="width:170px;">操作</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="m : ${pageResult.list}">
+                            <td style="color:#a0a8b3;" th:text="${m.id}">1</td>
+                            <td>
+                                <div class="cm-cell">
+                                    <span class="av" th:classappend="${m.isAdmin == 1} ? '' : ' g'"
+                                          th:text="${T(com.miguang.blog.common.Utils).firstChar(m.nickname)}">客</span>
+                                    <div class="bd">
+                                        <b>
+                                            <span th:text="${m.nickname}">游客</span>
+                                            <span th:if="${m.isAdmin == 1}" class="badge gold" style="margin-left:5px;">博主</span>
+                                        </b>
+                                        <p th:text="${m.content}">留言内容</p>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge gray" th:if="${m.parentId == 0}">顶层</span>
+                                <span class="badge blue" th:if="${m.parentId != 0}"
+                                      th:text="'回复 #' + ${m.parentId}">回复</span>
+                            </td>
+                            <td class="col-mini" th:text="${T(com.miguang.blog.common.TimeUtils).ago(m.createTime)}">时间</td>
+                            <td>
+                                <div class="ops">
+                                    <button class="a-btn a-btn-default a-btn-sm"
+                                            th:attr="data-reply-url='/message/reply',data-id=${m.id}">回复</button>
+                                    <button class="a-btn a-btn-danger a-btn-sm"
+                                            th:attr="data-id=${m.id},data-name=${m.nickname} + ' 的留言',
+                                                     data-del='/message/delete',
+                                                     data-tip='其下的回复会被提升为顶层留言'">删除</button>
+                                </div>
+                            </td>
+                        </tr>
+
+                        <tr th:if="${pageResult.list.isEmpty()}">
+                            <td colspan="5">
+                                <div class="a-empty">
+                                    <div class="ico">✉</div>
+                                    <p>还没有人留言</p>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="a-pagination" th:if="${pageResult.pages > 1}">
+                    <a th:classappend="${!pageResult.hasPrev} ? 'disabled' : ''"
+                       th:href="@{${adminBase} + '/message/list(page=${pageResult.pageNum - 1},keyword=${keyword})'}">上一页</a>
+                    <a th:each="p : ${#numbers.sequence(1, pageResult.pages)}"
+                       th:classappend="${p == pageResult.pageNum} ? 'active' : ''"
+                       th:href="@{${adminBase} + '/message/list(page=${p},keyword=${keyword})'}" th:text="${p}">1</a>
+                    <a th:classappend="${!pageResult.hasNext} ? 'disabled' : ''"
+                       th:href="@{${adminBase} + '/message/list(page=${pageResult.pageNum + 1},keyword=${keyword})'}">下一页</a>
+                    <span class="info" th:text="'共 ' + ${pageResult.total} + ' 条'">共 0 条</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<th:block th:replace="admin/layout :: foot"></th:block>
+</body>
+</html>

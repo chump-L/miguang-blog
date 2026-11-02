@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<!--
+  觅光 · 公共片段库
+  用法：th:replace="fragments/layout :: head('页面标题')" / header / footer / sidebar / 评论树
+-->
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- SEO：详情页会注入 pageDescription / pageOgType（文章摘要、article），其余页面回落到站点 slogan -->
+    <meta name="description" th:content="${pageDescription != null ? pageDescription : site.blogSlogan}">
+    <meta name="author" th:content="${site.author}">
+    <!-- Open Graph：分享到社交平台时的卡片信息（主流博客标配） -->
+    <meta property="og:site_name" th:content="${site.blogName}">
+    <meta property="og:type" th:content="${pageOgType != null ? pageOgType : 'website'}">
+    <meta property="og:title" th:content="${title}">
+    <meta property="og:description" th:content="${pageDescription != null ? pageDescription : site.blogSlogan}">
+    <!-- 配置了 site-url 后才有社交卡片完整信息：og:url / canonical / og:image -->
+    <th:block th:if="${site.siteUrl != null and !site.siteUrl.isEmpty()}">
+        <meta property="og:url" th:content="${pageUrl != null ? site.siteUrl + pageUrl : site.siteUrl}">
+        <link rel="canonical" th:href="${pageUrl != null ? site.siteUrl + pageUrl : site.siteUrl}">
+        <meta property="og:image" th:if="${pageOgImage != null}"
+              th:content="${pageOgImage.startsWith('http') ? pageOgImage : site.siteUrl + pageOgImage}">
+    </th:block>
+    <title th:text="${title} + ' · ' + ${site.blogName}">觅光</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='46' fill='%23cf9330'/><circle cx='42' cy='40' r='16' fill='%23ffe0a3'/></svg>">
+    <!-- PWA：可安装到桌面 / 主屏幕，theme-color 同步浏览器工具栏配色 -->
+    <link rel="manifest" th:href="@{/manifest.webmanifest}">
+    <meta name="theme-color" content="#cf9330">
+    <link rel="alternate" type="application/rss+xml" title="RSS 订阅" th:href="@{/rss}">
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <!-- 深色模式：在样式渲染前就把主题类挂上，避免刷新时白屏闪烁 -->
+    <script>
+        (function () {
+            var t = localStorage.getItem('mg-theme');
+            if (t === 'dark' || (t === null && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            }
+        })();
+    </script>
+</head>
+
+<body>
+
+<!-- ==================== 顶部导航 ==================== -->
+<header class="site-header" th:fragment="header">
+    <!-- 站点公告条（后台"系统设置-站点公告"里配置，留空不显示；访客关闭后本会话不再出现） -->
+    <div class="site-notice" id="siteNoticeBar" th:if="${siteNotice != null and siteNotice != ''}"
+         th:attr="data-tag=${#strings.substring(siteNotice, 0, siteNotice.length() > 20 ? 20 : siteNotice.length())}">
+        <span class="notice-ico">📣</span>
+        <span class="notice-text" th:text="${siteNotice}">公告内容</span>
+        <button type="button" class="notice-close" aria-label="关闭公告">✕</button>
+    </div>
+    <div class="container">
+        <a class="brand" th:href="@{/}">
+            <span class="brand-mark">觅</span>
+            <span class="brand-text">
+                <span class="brand-name" th:text="${site.blogName}">觅光</span>
+                <span class="brand-slogan" th:text="${site.blogSlogan}">于暗夜里觅微光</span>
+            </span>
+        </a>
+
+        <nav class="main-nav" id="mainNav">
+            <a th:href="@{/}" th:classappend="${currentUri == '/'} ? 'active' : ''">首页</a>
+            <a th:href="@{/categories}" th:classappend="${#strings.startsWith(currentUri,'/categor')} ? 'active' : ''">分类</a>
+            <a th:href="@{/tags}" th:classappend="${#strings.startsWith(currentUri,'/tags')} ? 'active' : ''">标签</a>
+            <a th:href="@{/timeline}" th:classappend="${currentUri == '/timeline'} ? 'active' : ''">时间轴</a>
+            <a th:href="@{/photos}" th:classappend="${currentUri == '/photos'} ? 'active' : ''">照片墙</a>
+            <a th:href="@{/music}" th:classappend="${currentUri == '/music'} ? 'active' : ''">音乐盒</a>
+            <a th:href="@{/message}" th:classappend="${currentUri == '/message'} ? 'active' : ''">留言板</a>
+            <a th:href="@{/friends}" th:classappend="${currentUri == '/friends'} ? 'active' : ''">友链</a>
+            <a th:href="@{/about}" th:classappend="${currentUri == '/about'} ? 'active' : ''">关于</a>
+
+            <form class="nav-search" th:action="@{/}" method="get">
+                <input type="text" name="keyword" placeholder="搜点什么…" th:value="${keyword}">
+                <button type="submit" title="搜索" aria-label="搜索">🔍</button>
+            </form>
+        </nav>
+
+        <button class="theme-toggle" id="themeToggle" title="浅色 / 深色切换" aria-label="深色模式切换">🌙</button>
+        <button class="nav-toggle" id="navToggle" aria-label="菜单">☰</button>
+    </div>
+</header>
+
+<!-- ==================== 侧栏 ==================== -->
+<aside class="sidebar" th:fragment="sidebar">
+
+    <!-- 博主名片 -->
+    <div class="widget author-card">
+        <img class="author-avatar" th:src="@{/img/avatar/avatar.jpg}" alt="博主头像">
+        <div class="author-name" th:text="${site.author}">小李</div>
+        <div class="author-desc">
+            <span th:text="${T(com.miguang.blog.common.TimeUtils).greet()}">你好</span>，<br>
+            一个白天写业务代码、晚上写这种没人看的博客的人。
+        </div>
+        <div class="author-social">
+            <a th:href="@{/about}" title="关于我">👤</a>
+            <a th:href="@{/message}" title="给我留言">✉</a>
+            <a th:href="@{/friends}" title="友情链接">🔗</a>
+            <a href="/admin/login" title="后台管理">⚙</a>
+        </div>
+    </div>
+
+    <!-- 热门文章 -->
+    <div class="widget" th:if="${hotList != null and !hotList.isEmpty()}">
+        <div class="widget-title">热门阅读</div>
+        <div class="rank-list">
+            <div class="rank-item" th:each="h, st : ${hotList}">
+                <span class="rank-no" th:text="${st.count}">1</span>
+                <a class="rank-text" th:href="@{'/blog/' + ${h.id}}" th:text="${h.title}">标题</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- 标签云 -->
+    <div class="widget" th:if="${tagCloud != null and !tagCloud.isEmpty()}">
+        <div class="widget-title">标签云</div>
+        <div class="tag-cloud">
+            <a th:each="t : ${tagCloud}" th:href="@{/tags(tag=${t.name})}">
+                <span th:text="${t.name}">Java</span>
+                <b th:text="${t.count}">3</b>
+            </a>
+        </div>
+    </div>
+
+    <!-- 最新评论 -->
+    <div class="widget" th:if="${recentComments != null and !recentComments.isEmpty()}">
+        <div class="widget-title">最新评论</div>
+        <div class="mini-comment" th:each="c : ${recentComments}">
+            <img th:if="${c.avatar != null and c.avatar != ''}" th:src="${c.avatar}" alt="">
+            <span th:unless="${c.avatar != null and c.avatar != ''}"
+                  class="mini-avatar"
+                  th:classappend="${T(com.miguang.blog.common.Utils).avatarClass(c.nickname)}"
+                  th:text="${T(com.miguang.blog.common.Utils).firstChar(c.nickname)}">李</span>
+            <div class="mini-body">
+                <div class="mini-name">
+                    <span th:text="${c.nickname}">游客</span>
+                    <span th:if="${c.blogTitle != null}" th:text="' · ' + ${c.blogTitle}"
+                          style="color:#b9c0c9;font-weight:400;"> · 标题</span>
+                </div>
+                <div class="mini-text" th:text="${c.content}">评论内容</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 站点统计 -->
+    <div class="widget">
+        <div class="widget-title">小站信息</div>
+        <div style="font-size:13px;color:var(--ink-2);line-height:2;text-align:center;">
+            <span th:text="${T(com.miguang.blog.common.TimeUtils).greet()}">你好</span>，这只小猫已经跑了
+            <b style="color:var(--gold-deep);"
+               th:text="${now != null} ? ${#dates.format(now,'yyyy')} + ' 年' : ''">2026 年</b><br>
+            感谢你的来访 🌿<br>
+            <a th:href="@{/about}" style="color:var(--ink-3);font-size:12px;">了解更多 →</a>
+        </div>
+    </div>
+</aside>
+
+<!-- ==================== 评论楼中楼（递归片段） ==================== -->
+<th:block th:fragment="commentNodes(nodes)">
+    <div class="comment-item" th:each="c : ${nodes}">
+        <img class="comment-avatar" th:if="${c.avatar != null and c.avatar != ''}" th:src="${c.avatar}" alt="">
+        <span th:unless="${c.avatar != null and c.avatar != ''}"
+              class="comment-avatar-txt"
+              th:classappend="${T(com.miguang.blog.common.Utils).avatarClass(c.nickname)}"
+              th:text="${T(com.miguang.blog.common.Utils).firstChar(c.nickname)}">李</span>
+
+        <div class="comment-main">
+            <div class="comment-head">
+                <span class="comment-name" th:text="${c.nickname}">游客</span>
+                <span th:if="${c.isAdmin != null and c.isAdmin == 1}" class="comment-badge">博主</span>
+                <span class="comment-time"
+                      th:text="${T(com.miguang.blog.common.TimeUtils).ago(c.createTime)}">刚刚</span>
+            </div>
+            <div class="comment-text">
+                <span th:if="${c.replyToNickname != null}" class="at"
+                      th:text="'@' + ${c.replyToNickname} + ' '">@某人 </span>
+                <span th:utext="${c.content}">评论内容</span>
+            </div>
+            <div class="comment-ops">
+                <button type="button" class="reply-toggle" th:attr="data-id=${c.id}">回复</button>
+                <span th:text="${T(com.miguang.blog.common.TimeUtils).ymd(c.createTime)}">2026-09-17</span>
+            </div>
+
+            <!-- 回复框 -->
+            <div class="reply-box" th:id="'reply-box-' + ${c.id}">
+                <form class="reply-form" th:attr="data-parent=${c.id},data-nickname=${c.nickname}">
+                    <textarea class="textarea" placeholder="回复 TA…" maxlength="500"></textarea>
+                    <div class="captcha-row" th:unless="${isAdmin}">
+                        <input class="input" name="captcha" placeholder="算术验证码" maxlength="4" autocomplete="off">
+                        <img class="captcha-img" alt="验证码，点击刷新" title="看不清？点击刷新"
+                             onclick="this.src='/api/captcha?t='+Date.now()">
+                    </div>
+                    <div class="form-foot">
+                        <span class="form-tip">回复会以楼中楼形式展示</span>
+                        <span>
+                            <button type="button" class="btn btn-ghost btn-sm reply-cancel">取消</button>
+                            <button type="submit" class="btn btn-primary btn-sm">回复</button>
+                        </span>
+                    </div>
+                </form>
+            </div>
+
+            <!-- 子评论 -->
+            <div class="comment-children" th:if="${c.children != null and !c.children.isEmpty()}">
+                <th:block th:replace="~{fragments/layout :: commentNodes(${c.children})}"></th:block>
+            </div>
+        </div>
+    </div>
+</th:block>
+
+<!-- ==================== 留言楼中楼（递归片段） ==================== -->
+<th:block th:fragment="messageNodes(nodes)">
+    <div class="comment-item" th:each="m : ${nodes}">
+        <img class="comment-avatar" th:if="${m.avatar != null and m.avatar != ''}" th:src="${m.avatar}" alt="">
+        <span th:unless="${m.avatar != null and m.avatar != ''}"
+              class="comment-avatar-txt"
+              th:classappend="${T(com.miguang.blog.common.Utils).avatarClass(m.nickname)}"
+              th:text="${T(com.miguang.blog.common.Utils).firstChar(m.nickname)}">李</span>
+
+        <div class="comment-main">
+            <div class="comment-head">
+                <span class="comment-name" th:text="${m.nickname}">游客</span>
+                <span th:if="${m.isAdmin != null and m.isAdmin == 1}" class="comment-badge">博主</span>
+                <span class="comment-time"
+                      th:text="${T(com.miguang.blog.common.TimeUtils).ago(m.createTime)}">刚刚</span>
+            </div>
+            <div class="comment-text">
+                <span th:if="${m.replyToNickname != null}" class="at"
+                      th:text="'@' + ${m.replyToNickname} + ' '">@某人 </span>
+                <span th:utext="${m.content}">留言内容</span>
+            </div>
+            <div class="comment-ops">
+                <button type="button" class="reply-toggle" th:attr="data-id=${m.id}">回复</button>
+                <span th:text="${T(com.miguang.blog.common.TimeUtils).ymdHm(m.createTime)}">2026-09-17</span>
+            </div>
+
+            <div class="reply-box" th:id="'reply-box-' + ${m.id}">
+                <form class="reply-form" th:attr="data-parent=${m.id},data-nickname=${m.nickname}">
+                    <textarea class="textarea" placeholder="回复 TA…" maxlength="500"></textarea>
+                    <div class="captcha-row" th:unless="${isAdmin}">
+                        <input class="input" name="captcha" placeholder="算术验证码" maxlength="4" autocomplete="off">
+                        <img class="captcha-img" alt="验证码，点击刷新" title="看不清？点击刷新"
+                             onclick="this.src='/api/captcha?t='+Date.now()">
+                    </div>
+                    <div class="form-foot">
+                        <span class="form-tip">回复会以楼中楼形式展示</span>
+                        <span>
+                            <button type="button" class="btn btn-ghost btn-sm reply-cancel">取消</button>
+                            <button type="submit" class="btn btn-primary btn-sm">回复</button>
+                        </span>
+                    </div>
+                </form>
+            </div>
+
+            <div class="comment-children" th:if="${m.children != null and !m.children.isEmpty()}">
+                <th:block th:replace="~{fragments/layout :: messageNodes(${m.children})}"></th:block>
+            </div>
+        </div>
+    </div>
+</th:block>
+
+<!-- ==================== 页脚 ==================== -->
+<footer class="site-footer" th:fragment="footer">
+    <div class="container">
+        <div class="footer-main">
+            <div class="footer-brand">
+                <div class="brand">
+                    <span class="brand-mark">觅</span>
+                    <span class="brand-text">
+                        <span class="brand-name" th:text="${site.blogName}">觅光</span>
+                    </span>
+                </div>
+                <p th:text="${site.blogSlogan}">于无声处听惊雷，于暗夜里觅微光。</p>
+                <p style="margin-top:10px;">
+                    本站由 <b style="color:var(--gold-deep);">SpringBoot + Thymeleaf + MyBatis</b> 驱动，
+                    素材来自 Unsplash，看板娘模型来自 Live2D 开源社区。
+                </p>
+            </div>
+
+            <div class="footer-col">
+                <h5>浏览</h5>
+                <ul>
+                    <li><a th:href="@{/}">首页</a></li>
+                    <li><a th:href="@{/timeline}">时间轴</a></li>
+                    <li><a th:href="@{/photos}">照片墙</a></li>
+                    <li><a th:href="@{/music}">音乐盒</a></li>
+                </ul>
+            </div>
+
+            <div class="footer-col">
+                <h5>联系</h5>
+                <ul>
+                    <li><a th:href="@{/message}">留言板</a></li>
+                    <li><a th:href="@{/friends}">友情链接</a></li>
+                    <li><a th:href="@{/about}">关于我</a></li>
+                    <li><a href="mailto:" th:href="'mailto:' + ${site.authorEmail}"
+                           th:text="${site.authorEmail}">mail</a></li>
+                    <li><a th:href="@{/rss}" title="RSS 订阅">RSS 订阅</a></li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="footer-bottom">
+            <span>© <span th:text="${#dates.format(now,'yyyy')}">2026</span>
+                <span th:text="${site.blogName}">觅光</span> · 由
+                <span th:text="${site.author}">小李</span> 维护
+                · 小站已运行 <b id="siteDays" th:attr="data-launch=${site.launchDate}" style="color:var(--gold-deep);">-</b> 天
+            </span>
+            <!-- 站点统计（对齐 Halo 的统计插件）：走 Caffeine 缓存，10 分钟刷新 -->
+            <span th:if="${siteStats != null}" style="display:inline-block;margin-top:6px;">
+                📚 <span th:text="${siteStats['blogs']}">0</span> 篇文章
+                · 👁 总阅读 <span th:text="${siteStats['views']}">0</span> 次
+                · 💬 <span th:text="${siteStats['comments']}">0</span> 条评论
+                · ✉️ <span th:text="${siteStats['messages']}">0</span> 条留言
+            </span>
+            <span th:if="${site.icp != null and site.icp != ''}" th:text="${site.icp}">备案号</span>
+        </div>
+    </div>
+</footer>
+
+<!-- Service Worker 注册：仅前台页面；失败（如非 HTTPS / localhost）静默忽略 -->
+<script>
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+            navigator.serviceWorker.register('/sw.js').catch(function () { /* 静默 */ });
+        });
+    }
+</script>
+
+<!-- ==================== 公共浮层 ==================== -->
+<th:block th:fragment="floating">
+    <button class="back-top" id="backTop" title="回到顶部">↑</button>
+    <div class="toast-wrap"></div>
+</th:block>
+
+<!-- ==================== 音乐悬浮条（全站）+ 看板娘 ==================== -->
+<th:block th:fragment="playerAndLive2d">
+    <audio id="mg-audio" preload="none"></audio>
+
+    <div class="mini-player" th:if="${playlist != null and !playlist.isEmpty()}">
+        <!-- 封面 + 曲名整块可点，跳转到音乐盒 -->
+        <a class="mp-link" th:href="@{/music}" title="打开音乐盒">
+            <img id="mini-cover" src="/img/cover/01.jpg" alt="">
+            <div class="mp-info">
+                <div class="mp-title" id="mini-title">未播放</div>
+                <div class="mp-artist" id="mini-artist">觅光音乐盒</div>
+            </div>
+        </a>
+        <button id="mini-play" title="播放 / 暂停">▶</button>
+        <a class="mp-open" th:href="@{/music}" title="打开音乐盒">♪</a>
+    </div>
+
+    <!-- 播放列表交给前端，全站共用，切页不断歌 -->
+    <script th:inline="javascript">
+        window.MG_PLAYLIST = /*[[${playlist}]]*/ [];
+    </script>
+
+    <script th:src="@{/js/snow.js}"></script>
+    <script th:src="@{/js/main.js}"></script>
+    <script th:src="@{/lib/live2d/autoload.js}"></script>
+
+    <!-- 第三方统计代码（后台"系统设置-统计代码"里配置，原样注入；留空不输出） -->
+    <th:block th:if="${analyticsCode != null and analyticsCode != ''}" th:utext="${analyticsCode}"></th:block>
+</th:block>
+
+</body>
+</html>

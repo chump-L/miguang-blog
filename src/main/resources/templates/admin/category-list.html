@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="admin/layout :: head('分类管理')"></head>
+<body class="admin-body">
+
+<div class="admin-layout">
+    <aside th:replace="admin/layout :: side('category')"></aside>
+
+    <div class="admin-main">
+        <div th:replace="admin/layout :: topbar('<b>分类管理</b>')"></div>
+
+        <div class="admin-content">
+            <div class="panel">
+                <div class="panel-head">
+                    <div class="panel-title">全部分类</div>
+                    <button class="a-btn a-btn-primary" data-modal="categoryModal" onclick="resetCatForm()">＋ 新增分类</button>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="tbl">
+                        <thead>
+                        <tr>
+                            <th style="width:60px;">ID</th>
+                            <th style="width:70px;">图标</th>
+                            <th>分类名称</th>
+                            <th style="width:110px;">文章数</th>
+                            <th style="width:90px;">排序</th>
+                            <th style="width:160px;">创建时间</th>
+                            <th style="width:160px;">操作</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="c : ${categories}">
+                            <td style="color:#a0a8b3;" th:text="${c.id}">1</td>
+                            <td style="font-size:19px;" th:text="${c.icon}">📂</td>
+                            <td><b th:text="${c.name}">分类名</b></td>
+                            <td>
+                                <span class="badge blue" th:text="${c.blogCount} + ' 篇'">0 篇</span>
+                            </td>
+                            <td style="color:#8b95a3;" th:text="${c.sortOrder}">0</td>
+                            <td class="col-mini" th:text="${T(com.miguang.blog.common.TimeUtils).ymd(c.createTime)}">日期</td>
+                            <td>
+                                <div class="ops">
+                                    <button class="a-btn a-btn-default a-btn-sm"
+                                            data-edit="/category/get"
+                                            th:attr="data-id=${c.id},data-form='catForm',data-target='categoryModal'"
+                                            onclick="setEditMode(true)">编辑</button>
+                                    <button class="a-btn a-btn-danger a-btn-sm"
+                                            th:attr="data-id=${c.id},data-name=${c.name},
+                                                     data-del='/category/delete',
+                                                     data-tip='该分类下如果还有文章，会拒绝删除'">删除</button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr th:if="${categories.isEmpty()}">
+                            <td colspan="7">
+                                <div class="a-empty">
+                                    <div class="ico">📂</div>
+                                    <p>还没有分类，先建一个吧</p>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 新增 / 编辑弹窗 -->
+<div class="modal" id="categoryModal">
+    <div class="modal-box">
+        <div class="modal-head">
+            <h3 id="catModalTitle">新增分类</h3>
+            <button class="modal-close" data-modal-close="categoryModal">✕</button>
+        </div>
+        <form id="catForm" data-ajax="/category/save" data-after="reload">
+            <div class="modal-body">
+                <input type="hidden" name="id">
+                <div class="form-item" style="margin-bottom:15px;">
+                    <label>分类名称 <span class="req">*</span></label>
+                    <input class="field" type="text" name="name" placeholder="如：后端笔记 / 生活随笔" required maxlength="50">
+                </div>
+                <div class="form-grid two">
+                    <div class="form-item">
+                        <label>图标（emoji）</label>
+                        <input class="field" type="text" name="icon" placeholder="📂" maxlength="8">
+                        <div class="hint">直接粘一个 emoji 即可</div>
+                    </div>
+                    <div class="form-item">
+                        <label>排序</label>
+                        <input class="field" type="number" name="sortOrder" value="0">
+                        <div class="hint">数字越小越靠前</div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button class="a-btn a-btn-default" type="button" data-modal-close="categoryModal">取消</button>
+                <button class="a-btn a-btn-primary" type="submit">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<th:block th:replace="admin/layout :: foot"></th:block>
+<script>
+    function resetCatForm() {
+        var f = document.getElementById('catForm');
+        f.reset();
+        f.querySelector('[name=id]').value = '';
+        f.querySelector('[name=sortOrder]').value = '0';
+        document.getElementById('catModalTitle').textContent = '新增分类';
+    }
+    function setEditMode() {
+        document.getElementById('catModalTitle').textContent = '编辑分类';
+    }
+</script>
+</body>
+</html>

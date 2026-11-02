@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head(${blog.title})"></head>
+<body data-snow="gold">
+<!-- schema.org 结构化数据：配置了 site-url 才输出（Google/Bing 富摘要） -->
+<script type="application/ld+json" th:if="${jsonLd != null}" th:utext="${jsonLd}"></script>
+<header th:replace="fragments/layout :: header"></header>
+
+<div class="container">
+    <div class="layout">
+
+        <main>
+            <!-- 阅读进度条（贴视口顶部，跟随滚动） -->
+            <div class="read-progress" id="readProgress"></div>
+            <!-- ==================== 正文 ==================== -->
+            <article class="article">
+                <div class="article-head">
+                    <h1 class="article-title" th:text="${blog.title}">文章标题</h1>
+                    <div class="article-meta">
+                        <span th:text="'📅 ' + ${T(com.miguang.blog.common.TimeUtils).ymdHm(blog.createTime)}">时间</span>
+                        <span th:if="${category != null}">
+                            <a class="article-category" th:href="@{'/category/' + ${category.id}}"
+                               th:text="${category.name}">分类</a>
+                        </span>
+                        <span th:text="'👁 ' + ${blog.views} + ' 次阅读'">阅读</span>
+                        <span th:text="'✍ 约 ' + ${wordCount} + ' 字'">字数</span>
+                        <span th:text="'⏱ 约 ' + ${readTime}">时长</span>
+                        <span th:text="'💬 ' + ${blog.commentCount} + ' 条评论'">评论</span>
+                    </div>
+                    <div class="post-tags" style="margin-top:14px;" th:if="${blog.tagArray.length > 0}">
+                        <a class="tag-chip" th:each="t : ${blog.tagArray}"
+                           th:href="@{/tags(tag=${t})}" th:text="${t}">Java</a>
+                    </div>
+                </div>
+
+                <!-- 过期文章提醒（对齐 Butterfly 主题的时效性提示） -->
+                <div class="expire-tip" th:if="${expiredDays != null}">
+                    <span class="ico">⏳</span>
+                    这篇文章距离上次更新已过去 <b th:text="${expiredDays}">180</b> 天，
+                    部分内容（如依赖版本、链接）可能已过时，请注意甄别。
+                </div>
+
+                <!-- 正文：数据库里存的就是 HTML 片段 -->
+                <div class="article-content" th:utext="${blog.content}">
+                    正文内容
+                </div>
+
+                <div class="article-actions">
+                    <button class="like-btn" id="like-btn" th:attr="data-id=${blog.id}">
+                        <span>❤</span>
+                        <span>点个赞</span>
+                        <span class="num" th:text="${blog.likeCount}">0</span>
+                    </button>
+                    <!-- 打赏（后台系统设置里传了收款码才显示，对齐 Butterfly 主题的打赏弹层） -->
+                    <button class="like-btn reward-btn" id="rewardBtn" th:if="${(rewardWechat != null and rewardWechat != '') or (rewardAlipay != null and rewardAlipay != '')}">
+                        <span>👍</span>
+                        <span>请作者喝杯咖啡</span>
+                    </button>
+                    <button class="like-btn share-btn" id="shareBtn">
+                        <span>🔗</span>
+                        <span>分享</span>
+                    </button>
+                    <button class="like-btn readmode-btn" id="readModeBtn">
+                        <span>📖</span>
+                        <span>阅读模式</span>
+                    </button>
+                </div>
+
+                <!-- 分享弹层（复制链接 + 二维码，全部本地生成） -->
+                <div class="reward-modal" id="shareModal">
+                    <div class="reward-panel share-panel">
+                        <button type="button" class="reward-close share-close" aria-label="关闭">✕</button>
+                        <div class="share-title">分享这篇文章</div>
+                        <div class="share-qr" id="shareQr"></div>
+                        <p class="share-tip">手机扫码阅读，或复制链接转发</p>
+                        <div class="share-btns">
+                            <button type="button" class="btn btn-primary" id="shareCopy">复制链接</button>
+                            <button type="button" class="btn btn-ghost" id="shareNative" style="display:none;">系统分享</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 打赏弹层 -->
+                <div class="reward-modal" id="rewardModal"
+                     th:if="${(rewardWechat != null and rewardWechat != '') or (rewardAlipay != null and rewardAlipay != '')}">
+                    <div class="reward-panel">
+                        <button type="button" class="reward-close" aria-label="关闭">✕</button>
+                        <div class="reward-tabs" th:if="${rewardWechat != null and rewardWechat != '' and rewardAlipay != null and rewardAlipay != ''}">
+                            <span class="reward-tab active" data-pane="paneWechat">微信</span>
+                            <span class="reward-tab" data-pane="paneAlipay">支付宝</span>
+                        </div>
+                        <div class="reward-pane active" id="paneWechat" th:if="${rewardWechat != null and rewardWechat != ''}">
+                            <img th:src="${rewardWechat}" alt="微信赞赏码">
+                            <p>微信扫一扫，请作者喝杯咖啡 ☕</p>
+                        </div>
+                        <div class="reward-pane" id="paneAlipay"
+                             th:if="${rewardAlipay != null and rewardAlipay != ''}"
+                             th:classappend="${(rewardWechat == null or rewardWechat == '')} ? 'active'">
+                            <img th:src="${rewardAlipay}" alt="支付宝赞赏码">
+                            <p>支付宝扫一扫，感谢支持 🧡</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 版权信息卡（主流博客标配：作者 / 出处 / 转载协议 + 复制链接） -->
+                <div class="copyright-card">
+                    <div class="cc-row"><b>作者</b><span th:text="${site.author}">小李</span></div>
+                    <div class="cc-row"><b>出处</b>
+                        <a th:href="@{'/blog/' + ${blog.id}}" class="cc-link"
+                           th:text="${site.blogName} + ' · ' + ${blog.title}">觅光 · 标题</a>
+                    </div>
+                    <div class="cc-row"><b>声明</b><span>本文归作者所有，转载请注明出处。</span></div>
+                    <button type="button" class="copy-link" id="copyLink">🔗 复制本文链接</button>
+                </div>
+            </article>
+
+            <!-- ==================== 上下篇 ==================== -->
+            <nav class="prev-next">
+                <a th:if="${prev != null}" th:href="@{'/blog/' + ${prev.id}}">
+                    <div class="dir">← 上一篇</div>
+                    <div class="ttl" th:text="${prev.title}">标题</div>
+                </a>
+                <div th:unless="${prev != null}" style="padding:15px 18px;">
+                    <div class="dir">← 上一篇</div>
+                    <div class="none">已经是第一篇了</div>
+                </div>
+
+                <a class="next" th:if="${next != null}" th:href="@{'/blog/' + ${next.id}}">
+                    <div class="dir">下一篇 →</div>
+                    <div class="ttl" th:text="${next.title}">标题</div>
+                </a>
+                <div th:unless="${next != null}" class="next" style="padding:15px 18px;">
+                    <div class="dir">下一篇 →</div>
+                    <div class="none">已经是最新一篇了</div>
+                </div>
+            </nav>
+
+            <!-- ==================== 评论区 ==================== -->
+            <section class="comments">
+                <h3 class="comments-title">
+                    评论
+                    <span class="comments-count" th:text="${#lists.size(comments)}">0</span>
+                </h3>
+
+                <!-- 发表评论 -->
+                <form class="comment-form" id="comment-form" th:attr="data-blog-id=${blog.id}">
+                    <div class="form-row">
+                        <input class="input" type="text" name="nickname" placeholder="你的昵称（可留空，显示为匿名网友）" maxlength="30">
+                        <input class="input" type="email" name="email" placeholder="邮箱（可选，不会公开）" maxlength="60">
+                    </div>
+                    <textarea class="textarea" name="content" placeholder="说点什么吧…支持楼中楼，回复别人的评论会在对方下面展开" maxlength="1000"></textarea>
+                    <div class="captcha-row" th:unless="${isAdmin}">
+                        <input class="input" name="captcha" placeholder="算术验证码" maxlength="4" autocomplete="off">
+                        <img class="captcha-img" src="/api/captcha" alt="验证码，点击刷新" title="看不清？点击刷新"
+                             onclick="this.src='/api/captcha?t='+Date.now()">
+                    </div>
+                    <div class="form-foot">
+                        <span class="form-tip">
+                            <span th:if="${isAdmin}">✅ 你已登录，将以「博主」身份回复</span>
+                            <span th:unless="${isAdmin}" th:if="${commentAudit == '1'}">📝 评论提交后需博主审核通过才会展示</span>
+                            <span th:unless="${isAdmin}" th:if="${commentAudit != '1'}">文明发言，友善交流 🌿</span>
+                        </span>
+                        <button type="submit" class="btn btn-primary">发表评论</button>
+                    </div>
+                </form>
+
+                <!-- 评论列表 -->
+                <div id="comment-list" th:if="${!comments.isEmpty()}">
+                    <th:block th:replace="~{fragments/layout :: commentNodes(${comments})}"></th:block>
+                </div>
+                <div th:if="${comments.isEmpty()}" style="text-align:center;padding:34px 0;color:var(--ink-3);font-size:14px;">
+                    🌱 还没有评论，来做第一个吧
+                </div>
+            </section>
+
+            <!-- ==================== 相关阅读 ==================== -->
+            <section class="widget" style="margin-top:26px;"
+                     th:if="${relatedList != null and #lists.size(relatedList) > 1}">
+                <div class="widget-title">同分类下的其他文章</div>
+                <div class="rank-list">
+                    <div class="rank-item" th:each="r, st : ${relatedList}" th:if="${r.id != blog.id}">
+                        <span class="rank-no" th:text="${st.count}">1</span>
+                        <a class="rank-text" th:href="@{'/blog/' + ${r.id}}" th:text="${r.title}">标题</a>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- 文章目录 TOC（JS 从正文 h2/h3 自动生成，滚动高亮当前小节） -->
+        <aside>
+            <div class="widget toc-widget" id="tocWidget" style="display:none;">
+                <div class="widget-title">文章目录</div>
+                <nav class="toc" id="toc"></nav>
+            </div>
+            <th:block th:replace="fragments/layout :: sidebar"></th:block>
+        </aside>
+    </div>
+</div>
+
+<footer th:replace="fragments/layout :: footer"></footer>
+<!-- 代码语法高亮（highlight.js v9.12.0，本地化自 mblog，BSD3）—— 需在 main.js 之前加载 -->
+<script th:src="@{/lib/highlight/highlight.pack.js}"></script>
+<!-- 二维码生成（qrcodejs 1.0.0，本地化）—— 分享弹层用 -->
+<script th:src="@{/lib/qrcode/qrcode.min.js}"></script>
+<th:block th:replace="fragments/layout :: floating"></th:block>
+<th:block th:replace="fragments/layout :: playerAndLive2d"></th:block>
+</body>
+</html>

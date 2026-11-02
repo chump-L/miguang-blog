@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miguang.blog.mapper.FriendLinkMapper">
+
+    <resultMap id="FriendLinkMap" type="com.miguang.blog.entity.FriendLink">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="url" column="url"/>
+        <result property="logo" column="logo"/>
+        <result property="description" column="description"/>
+        <result property="sortOrder" column="sort_order"/>
+        <result property="status" column="status"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="com.miguang.blog.entity.FriendLink"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_friend_link (name, url, logo, description, sort_order, status, create_time)
+        VALUES (#{name}, #{url}, #{logo}, #{description}, #{sortOrder},
+                <choose><when test="status != null">#{status}</when><otherwise>1</otherwise></choose>,
+                #{createTime})
+    </insert>
+
+    <update id="update" parameterType="com.miguang.blog.entity.FriendLink">
+        UPDATE t_friend_link
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="url != null">url = #{url},</if>
+            <if test="logo != null">logo = #{logo},</if>
+            <if test="description != null">description = #{description},</if>
+            <if test="sortOrder != null">sort_order = #{sortOrder},</if>
+            <if test="status != null">status = #{status},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM t_friend_link WHERE id = #{id}
+    </delete>
+
+    <select id="selectById" resultMap="FriendLinkMap">
+        SELECT * FROM t_friend_link WHERE id = #{id}
+    </select>
+
+    <select id="selectAll" resultMap="FriendLinkMap">
+        SELECT * FROM t_friend_link ORDER BY sort_order ASC, id ASC
+    </select>
+
+    <select id="selectVisible" resultMap="FriendLinkMap">
+        SELECT * FROM t_friend_link WHERE status = 1 ORDER BY sort_order ASC, id ASC
+    </select>
+
+    <select id="countByUrl" resultType="int">
+        SELECT COUNT(1) FROM t_friend_link WHERE url = #{url}
+    </select>
+
+</mapper>

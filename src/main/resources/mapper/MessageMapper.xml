@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miguang.blog.mapper.MessageMapper">
+
+    <resultMap id="MessageMap" type="com.miguang.blog.entity.Message">
+        <id property="id" column="id"/>
+        <result property="parentId" column="parent_id"/>
+        <result property="nickname" column="nickname"/>
+        <result property="avatar" column="avatar"/>
+        <result property="content" column="content"/>
+        <result property="isAdmin" column="is_admin"/>
+        <result property="isRead" column="is_read"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="com.miguang.blog.entity.Message"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_message (parent_id, nickname, avatar, content, is_admin, create_time)
+        VALUES (#{parentId}, #{nickname}, #{avatar}, #{content}, #{isAdmin}, #{createTime})
+    </insert>
+
+    <delete id="deleteById">
+        DELETE FROM t_message WHERE id = #{id}
+    </delete>
+
+    <select id="selectById" resultMap="MessageMap">
+        SELECT * FROM t_message WHERE id = #{id}
+    </select>
+
+    <select id="selectAll" resultMap="MessageMap">
+        SELECT * FROM t_message ORDER BY create_time ASC, id ASC
+    </select>
+
+    <select id="selectPage" parameterType="map" resultMap="MessageMap">
+        SELECT * FROM t_message
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (nickname LIKE CONCAT('%', #{keyword}, '%')
+                     OR content LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+    <select id="countAll" resultType="int">
+        SELECT COUNT(1) FROM t_message
+    </select>
+
+    <update id="resetParent">
+        UPDATE t_message SET parent_id = 0 WHERE parent_id = #{parentId}
+    </update>
+
+    <!-- 未读数：只统计游客留言 -->
+    <select id="countUnread" resultType="int">
+        SELECT COUNT(1) FROM t_message WHERE is_admin = 0 AND is_read = 0
+    </select>
+
+    <update id="markAllRead">
+        UPDATE t_message SET is_read = 1 WHERE is_read = 0
+    </update>
+
+</mapper>

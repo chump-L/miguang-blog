@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('标签')"></head>
+<body data-snow="gold">
+<header th:replace="fragments/layout :: header"></header>
+
+<section class="page-hero">
+    <div class="container">
+        <h1>标签云</h1>
+        <p th:text="'共 ' + ${#lists.size(tagCloud)} + ' 个标签'">标签总览</p>
+    </div>
+</section>
+
+<div class="container">
+    <div class="layout">
+        <main>
+            <!-- 标签云 -->
+            <div class="widget" style="margin-bottom:22px;">
+                <div class="widget-title">全部标签</div>
+                <div style="display:flex;flex-wrap:wrap;gap:10px;">
+                    <a th:each="t : ${tagCloud}"
+                       th:with="fs=${11 + (t.count > 4 ? 4 : t.count)}"
+                       th:href="@{/tags(tag=${t.name})}"
+                       class="tag-chip"
+                       th:style="|font-size:${fs}px;padding:5px 14px;|"
+                       th:classappend="${currentTag != null and currentTag == t.name} ? 'active-tag' : ''">
+                        <span th:text="${t.name}">Java</span>
+                        <span style="opacity:.65;" th:text="|× ${t.count}|">3</span>
+                    </a>
+                </div>
+                <div th:if="${tagCloud.isEmpty()}" style="color:var(--ink-3);font-size:13.5px;padding:10px 0;">
+                    还没有任何标签
+                </div>
+            </div>
+
+            <!-- 指定标签的文章 -->
+            <div th:if="${currentTag != null and currentTag != ''}">
+                <h2 style="font-family:var(--font-serif);font-size:20px;font-weight:700;margin-bottom:18px;">
+                    标签「<span style="color:var(--gold-deep);" th:text="${currentTag}">Java</span>」下的文章
+                    <span style="font-size:13px;color:var(--ink-3);font-weight:400;"
+                          th:text="'共 ' + ${pageResult.total} + ' 篇'">共 0 篇</span>
+                </h2>
+
+                <div class="post-list" th:if="${!pageResult.list.isEmpty()}">
+                    <article class="post" th:each="blog : ${pageResult.list}">
+                        <a class="post-cover" th:href="@{'/blog/' + ${blog.id}}">
+                            <img th:src="${blog.cover != null and !blog.cover.isEmpty() ? blog.cover : '/img/cover/01.jpg'}" th:alt="${blog.title}" loading="lazy">
+                        </a>
+                        <div class="post-body">
+                            <h3 class="post-title">
+                                <a th:href="@{'/blog/' + ${blog.id}}" th:text="${blog.title}">标题</a>
+                            </h3>
+                            <p class="post-summary" th:text="${blog.summary}">摘要</p>
+                            <div class="post-foot">
+                                <div class="post-meta">
+                                    <span th:text="'📅 ' + ${T(com.miguang.blog.common.TimeUtils).ymd(blog.createTime)}">日期</span>
+                                    <span th:if="${blog.categoryName != null}" th:text="'📂 ' + ${blog.categoryName}">分类</span>
+                                    <span th:text="'👁 ' + ${blog.views}">浏览</span>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+
+                <div class="empty" th:if="${pageResult.list.isEmpty()}">
+                    <div class="empty-icon">🌫</div>
+                    <p>这个标签下还没有文章</p>
+                </div>
+            </div>
+
+            <div class="empty" th:if="${currentTag == null or currentTag == ''}">
+                <div class="empty-icon">🏷</div>
+                <p>点击上方任意标签，查看该标签下的文章</p>
+            </div>
+        </main>
+
+        <aside th:replace="fragments/layout :: sidebar"></aside>
+    </div>
+</div>
+
+<footer th:replace="fragments/layout :: footer"></footer>
+<th:block th:replace="fragments/layout :: floating"></th:block>
+<th:block th:replace="fragments/layout :: playerAndLive2d"></th:block>
+</body>
+</html>

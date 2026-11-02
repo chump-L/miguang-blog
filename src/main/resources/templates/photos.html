@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('照片墙')"></head>
+<body data-snow="gold">
+<header th:replace="fragments/layout :: header"></header>
+
+<section class="page-hero">
+    <div class="container">
+        <h1>照片墙</h1>
+        <p th:text="'共 ' + ${#lists.size(photos)} + ' 张照片，记录走过的地方'">光影记录</p>
+    </div>
+</section>
+
+<div class="container">
+    <div class="layout layout-full">
+        <main>
+            <div class="photo-wall" th:if="${!photos.isEmpty()}">
+                <div class="photo-item" th:each="p : ${photos}"
+                     th:attr="data-url=${p.url},data-title=${p.title},data-desc=${p.description},
+                              data-place=${p.place},data-time=${p.shootTime}">
+                    <img th:src="${p.url}" th:alt="${p.title}" loading="lazy">
+                    <div class="photo-overlay">
+                        <h4 th:text="${p.title}">标题</h4>
+                        <p th:text="${p.description}">描述</p>
+                        <div class="loc" th:if="${p.place != null and p.place != ''}"
+                             th:text="'📍 ' + ${p.place} + (${p.shootTime != null and p.shootTime != ''} ? ' · ' + ${p.shootTime} : '')">地点</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="empty" th:if="${photos.isEmpty()}">
+                <div class="empty-icon">🖼</div>
+                <p>照片墙还是空的，去后台加几张吧</p>
+            </div>
+        </main>
+    </div>
+</div>
+
+<!-- 灯箱 -->
+<div class="lightbox">
+    <button class="lightbox-close" title="关闭">✕</button>
+    <button class="lightbox-nav prev" title="上一张">‹</button>
+    <button class="lightbox-nav next" title="下一张">›</button>
+    <div class="lightbox-inner">
+        <img src="" alt="">
+        <div class="lightbox-cap">
+            <h4></h4>
+            <p></p>
+            <div class="loc"></div>
+        </div>
+    </div>
+</div>
+
+<footer th:replace="fragments/layout :: footer"></footer>
+<th:block th:replace="fragments/layout :: floating"></th:block>
+<th:block th:replace="fragments/layout :: playerAndLive2d"></th:block>
+</body>
+</html>

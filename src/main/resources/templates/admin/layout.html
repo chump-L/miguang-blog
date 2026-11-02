@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<!--
+  觅光 · 后台公共片段
+  用法：th:replace="admin/layout :: head('页面名')" / side / topbar('面包屑') / foot
+-->
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · 觅光后台'">觅光后台</title>
+    <!-- CSRF token：admin.js 会读这个 meta，自动给所有 AJAX 写请求带头 -->
+    <meta name="csrf-token" th:content="${csrfToken}">
+    <link rel="icon"href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%231f2733'/><circle cx='50' cy='50' r='24' fill='%23cf9330'/></svg>">
+    <link rel="stylesheet" th:href="@{/css/admin.css}">
+</head>
+
+<body>
+
+<!-- ==================== 左侧菜单 ==================== -->
+<aside class="admin-side" th:fragment="side(active)">
+    <div class="admin-logo">
+        <span class="brand-mark">觅</span>
+        <span>
+            <b>觅光</b>
+            <small>MIGUANG ADMIN</small>
+        </span>
+    </div>
+
+    <nav class="admin-menu">
+        <div class="admin-menu-group">概览</div>
+        <a th:href="@{${adminBase} + '/index'}" th:classappend="${active == 'index'} ? 'active' : ''">
+            <span class="ico">▦</span> 仪表盘
+        </a>
+
+        <div class="admin-menu-group">内容</div>
+        <a th:href="@{${adminBase} + '/blog/list'}" th:classappend="${active == 'blog'} ? 'active' : ''">
+            <span class="ico">📝</span> 博客管理
+        </a>
+        <a th:href="@{${adminBase} + '/blog/add'}" th:classappend="${active == 'blogAdd'} ? 'active' : ''">
+            <span class="ico">✎</span> 写文章
+        </a>
+        <a th:href="@{${adminBase} + '/category/list'}" th:classappend="${active == 'category'} ? 'active' : ''">
+            <span class="ico">📂</span> 分类管理
+        </a>
+        <a th:href="@{${adminBase} + '/photo/list'}" th:classappend="${active == 'photo'} ? 'active' : ''">
+            <span class="ico">🖼</span> 照片墙
+        </a>
+        <a th:href="@{${adminBase} + '/music/list'}" th:classappend="${active == 'music'} ? 'active' : ''">
+            <span class="ico">🎵</span> 音乐盒
+        </a>
+
+        <div class="admin-menu-group">互动</div>
+        <a th:href="@{${adminBase} + '/comment/list'}" th:classappend="${active == 'comment'} ? 'active' : ''">
+            <span class="ico">💬</span> 评论管理
+            <span class="menu-badge" th:if="${unreadComments != null and unreadComments > 0}"
+                  th:text="${unreadComments}">3</span>
+        </a>
+        <a th:href="@{${adminBase} + '/message/list'}" th:classappend="${active == 'message'} ? 'active' : ''">
+            <span class="ico">✉</span> 留言管理
+            <span class="menu-badge" th:if="${unreadMessages != null and unreadMessages > 0}"
+                  th:text="${unreadMessages}">1</span>
+        </a>
+        <a th:href="@{${adminBase} + '/friend/list'}" th:classappend="${active == 'friend'} ? 'active' : ''">
+            <span class="ico">🔗</span> 友情链接
+        </a>
+
+        <div class="admin-menu-group">系统</div>
+        <a th:href="@{${adminBase} + '/profile'}" th:classappend="${active == 'profile'} ? 'active' : ''">
+            <span class="ico">👤</span> 个人资料
+        </a>
+        <a th:href="@{${adminBase} + '/config'}" th:classappend="${active == 'config'} ? 'active' : ''">
+            <span class="ico">⚙</span> 系统设置
+        </a>
+        <a th:href="@{/}" target="_blank">
+            <span class="ico">🌐</span> 访问前台
+        </a>
+        <a th:href="@{${adminBase} + '/logout'}" onclick="return confirm('确定要退出登录吗？')">
+            <span class="ico">⏻</span> 退出登录
+        </a>
+    </nav>
+
+    <div class="admin-side-foot">
+        觅光 · 个人博客<br>
+        SpringBoot + Thymeleaf + MyBatis
+    </div>
+</aside>
+
+<!-- ==================== 顶栏 ==================== -->
+<div class="admin-topbar" th:fragment="topbar(crumb)">
+    <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+        <button class="admin-menu-btn" id="adminMenuBtn">☰</button>
+        <div class="admin-crumb" th:utext="${crumb}">仪表盘</div>
+    </div>
+
+    <div class="admin-topbar-right">
+        <a class="a-btn a-btn-default a-btn-sm" th:href="@{/}" target="_blank">预览前台</a>
+        <a class="admin-user" th:href="@{${adminBase} + '/profile'}" style="color:inherit;">
+            <img th:if="${loginUser != null and loginUser.avatar != null and loginUser.avatar != ''}"
+                 th:src="${loginUser.avatar}" alt="">
+            <span th:unless="${loginUser != null and loginUser.avatar != null and loginUser.avatar != ''}"
+                  class="av-txt"
+                  th:text="${loginUser != null ? T(com.miguang.blog.common.Utils).firstChar(loginUser.nickname != null ? loginUser.nickname : loginUser.username) : '?'}">李</span>
+            <span th:text="${loginUser != null and loginUser.nickname != null ? loginUser.nickname : '管理员'}">管理员</span>
+        </a>
+    </div>
+</div>
+
+<!-- ==================== 页脚脚本 ==================== -->
+<th:block th:fragment="foot">
+    <!-- 后台路径前缀：页面内联脚本和 admin.js 都从这里取，改 miguang.admin-path 全站跟随 -->
+    <script th:inline="javascript">window.ADMIN_BASE = /*[[${adminBase}]]*/ '/admin';</script>
+    <script th:src="@{/js/admin.js}"></script>
+</th:block>
+
+</body>
+</html>

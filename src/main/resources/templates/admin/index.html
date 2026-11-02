@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="admin/layout :: head('仪表盘')"></head>
+<body class="admin-body">
+
+<div class="admin-layout">
+    <aside th:replace="admin/layout :: side('index')"></aside>
+
+    <div class="admin-main">
+        <div th:replace="admin/layout :: topbar('仪表盘')"></div>
+
+        <div class="admin-content">
+
+            <!-- 统计卡 -->
+            <div class="stat-grid">
+                <div class="stat-card">
+                    <div class="ico">📝</div>
+                    <div class="stat-label">文章总数</div>
+                    <div class="stat-value" th:text="${stats.blogTotal}">0</div>
+                    <div class="stat-sub">
+                        已发布 <span th:text="${stats.blogPublished}">0</span> ·
+                        草稿 <span th:text="${stats.blogDraft}">0</span>
+                    </div>
+                </div>
+
+                <div class="stat-card b">
+                    <div class="ico">👁</div>
+                    <div class="stat-label">累计阅读</div>
+                    <div class="stat-value" th:text="${stats.viewTotal}">0</div>
+                    <div class="stat-sub">❤ 获赞 <span th:text="${stats.likeTotal}">0</span></div>
+                </div>
+
+                <div class="stat-card c">
+                    <div class="ico">💬</div>
+                    <div class="stat-label">评论 / 留言</div>
+                    <div class="stat-value">
+                        <span th:text="${stats.commentTotal}">0</span>
+                        <span style="font-size:17px;color:#b9c0c9;"> / </span>
+                        <span th:text="${stats.messageTotal}">0</span>
+                    </div>
+                    <div class="stat-sub">需要及时回复哦</div>
+                </div>
+
+                <div class="stat-card d">
+                    <div class="ico">📂</div>
+                    <div class="stat-label">分类 / 照片</div>
+                    <div class="stat-value">
+                        <span th:text="${stats.categoryTotal}">0</span>
+                        <span style="font-size:17px;color:#b9c0c9;"> / </span>
+                        <span th:text="${stats.photoTotal}">0</span>
+                    </div>
+                    <div class="stat-sub">内容越攒越多</div>
+                </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;" class="dash-grid">
+                <!-- 最新文章 -->
+                <div class="panel">
+                    <div class="panel-head">
+                        <div class="panel-title">最近发布</div>
+                        <a class="a-btn a-btn-default a-btn-sm" th:href="@{${adminBase} + '/blog/list'}">全部 →</a>
+                    </div>
+                    <div class="panel-body p0">
+                        <div class="table-wrap">
+                            <table class="tbl">
+                                <tbody>
+                                <tr th:each="b : ${stats.latestList}">
+                                    <td class="col-title">
+                                        <div class="tbl-title-cell">
+                                            <img class="cover-mini" th:if="${b.cover != null}" th:src="${b.cover}" alt="">
+                                            <div class="txt">
+                                                <b th:text="${b.title}">标题</b>
+                                                <small th:text="|${T(com.miguang.blog.common.TimeUtils).ymd(b.createTime)} · ${b.categoryName != null ? b.categoryName : '未分类'}|">日期</small>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td style="width:76px;text-align:right;color:#8b95a3;font-size:12.5px;"
+                                        th:text="'👁 ' + ${b.views}">0</td>
+                                </tr>
+                                <tr th:if="${stats.latestList == null or stats.latestList.isEmpty()}">
+                                    <td class="a-empty" style="padding:40px;"><p>还没有文章</p></td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 热门文章 -->
+                <div class="panel">
+                    <div class="panel-head">
+                        <div class="panel-title">阅读排行</div>
+                    </div>
+                    <div class="panel-body p0">
+                        <div class="table-wrap">
+                            <table class="tbl">
+                                <tbody>
+                                <tr th:each="b, st : ${stats.hotList}">
+                                    <td style="width:44px;">
+                                        <span class="badge gold" th:text="${st.count}">1</span>
+                                    </td>
+                                    <td class="col-title">
+                                        <a th:href="@{'/blog/' + ${b.id}}" target="_blank"
+                                           th:text="${b.title}">标题</a>
+                                    </td>
+                                    <td style="width:76px;text-align:right;color:#8b95a3;font-size:12.5px;"
+                                        th:text="'👁 ' + ${b.views}">0</td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px;" class="dash-grid">
+                <!-- 最新评论 -->
+                <div class="panel">
+                    <div class="panel-head">
+                        <div class="panel-title">最新评论</div>
+                        <a class="a-btn a-btn-default a-btn-sm" th:href="@{${adminBase} + '/comment/list'}">去处理 →</a>
+                    </div>
+                    <div class="panel-body">
+                        <div class="cm-cell" style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid #f1f4f7;"
+                             th:each="c : ${stats.recentComments}">
+                            <span class="av" th:classappend="${c.isAdmin == 1} ? '' : ' g'"
+                                  th:text="${T(com.miguang.blog.common.Utils).firstChar(c.nickname)}">客</span>
+                            <div class="bd">
+                                <b>
+                                    <span th:text="${c.nickname}">游客</span>
+                                    <span th:if="${c.isAdmin == 1}" class="badge gold" style="margin-left:5px;">博主</span>
+                                </b>
+                                <p th:text="${c.content}">评论内容</p>
+                                <small th:text="|《${c.blogTitle != null ? c.blogTitle : '未知文章'}》 · ${T(com.miguang.blog.common.TimeUtils).ago(c.createTime)}|">时间</small>
+                            </div>
+                        </div>
+                        <div th:if="${stats.recentComments == null or stats.recentComments.isEmpty()}"
+                             class="a-empty" style="padding:30px;"><p>还没有评论</p></div>
+                    </div>
+                </div>
+
+                <!-- 分类分布 -->
+                <div class="panel">
+                    <div class="panel-head">
+                        <div class="panel-title">分类分布</div>
+                        <a class="a-btn a-btn-default a-btn-sm" th:href="@{${adminBase} + '/category/list'}">管理 →</a>
+                    </div>
+                    <div class="panel-body">
+                        <div th:each="c : ${stats.categoryStats}" style="margin-bottom:15px;">
+                            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
+                                <span>
+                                    <span th:text="${c.icon}">📂</span>
+                                    <span th:text="${c.name}" style="margin-left:5px;">分类</span>
+                                </span>
+                                <span style="color:#8b95a3;" th:text="${c.blogCount} + ' 篇'">0 篇</span>
+                            </div>
+                            <div style="height:6px;border-radius:3px;background:#f1f4f7;overflow:hidden;">
+                                <div style="height:100%;border-radius:3px;background:linear-gradient(90deg,#e6b054,#cf9330);"
+                                     th:with="pct=${stats.blogTotal > 0 ? (c.blogCount * 100 / stats.blogTotal) : 0}"
+                                     th:style="|width:${pct}%;|"></div>
+                            </div>
+                        </div>
+                        <div th:if="${stats.categoryStats == null or stats.categoryStats.isEmpty()}"
+                             class="a-empty" style="padding:30px;"><p>还没有分类</p></div>
+                    </div>
+                </div>
+
+                <!-- 近 7 日访问趋势（每日 PV/UV，t_visit_daily 表，VisitorFilter 采集） -->
+                <div class="panel">
+                    <div class="panel-head">
+                        <div class="panel-title">近 7 日访问趋势</div>
+                        <span style="font-size:12px;color:#8b95a3;">
+                            <span style="display:inline-block;width:10px;height:10px;background:#cf9330;border-radius:2px;"></span> 浏览量
+                            &nbsp;<span style="display:inline-block;width:10px;height:10px;background:#d8dee6;border-radius:2px;"></span> 访客数
+                        </span>
+                    </div>
+                    <div class="panel-body">
+                        <div style="display:flex;align-items:flex-end;gap:8px;height:170px;padding-top:10px;">
+                            <div th:each="d : ${visitTrend}"
+                                 style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;">
+                                <div style="display:flex;align-items:flex-end;gap:3px;height:130px;">
+                                    <div th:attr="title=${'PV ' + d.pv}"
+                                         th:style="|width:14px;height:${d.pv * 120 / visitTrendMax}px;background:#cf9330;border-radius:3px 3px 0 0;min-height:${d.pv > 0 ? 3 : 1}px;|"></div>
+                                    <div th:attr="title=${'UV ' + d.uv}"
+                                         th:style="|width:14px;height:${d.uv * 120 / visitTrendMax}px;background:#d8dee6;border-radius:3px 3px 0 0;min-height:${d.uv > 0 ? 3 : 1}px;|"></div>
+                                </div>
+                                <div style="font-size:11px;color:#8b95a3;margin-top:6px;"
+                                     th:text="${#strings.substring(d.day, 5)}">11-02</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<th:block th:replace="admin/layout :: foot"></th:block>
+<style>
+    @media (max-width: 1100px) { .dash-grid { grid-template-columns: 1fr !important; } }
+</style>
+</body>
+</html>

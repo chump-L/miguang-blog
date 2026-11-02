@@ -1,0 +1,604 @@
+{
+  "user": {
+    "username": "admin",
+    "password": "123456",
+    "nickname": "小李",
+    "avatar": "/img/avatar/avatar.jpg",
+    "email": "miguang@example.com",
+    "intro": "白天写别人要的业务代码，晚上写自己想写的。这个站是给自己留的一块自留地。",
+    "role": "admin"
+  },
+  "categories": [
+    {
+      "name": "项目实战",
+      "icon": "📦",
+      "sortOrder": 1
+    },
+    {
+      "name": "后端笔记",
+      "icon": "☕",
+      "sortOrder": 2
+    },
+    {
+      "name": "数据库",
+      "icon": "🗄",
+      "sortOrder": 3
+    },
+    {
+      "name": "前端杂谈",
+      "icon": "🎨",
+      "sortOrder": 4
+    },
+    {
+      "name": "生活随笔",
+      "icon": "🌿",
+      "sortOrder": 5
+    }
+  ],
+  "blogs": [
+    {
+      "title": "「觅光」开站了：一个 SpringBoot 个人博客是怎么搭起来的",
+      "category": "项目实战",
+      "tags": "SpringBoot,Thymeleaf,MyBatis,项目实战",
+      "cover": "/img/cover/01.jpg",
+      "views": 1860,
+      "likeCount": 96,
+      "recommend": 1,
+      "daysAgo": 2,
+      "summary": "从一堆散乱的笔记，到能跑起来的站点。这篇把技术选型、目录结构、分层设计一次讲清楚，也算是给自己留个存档。",
+      "content": "<p>这个站折腾了挺久。不是因为技术难，是因为我一直在纠结一个更根本的问题：<strong>为什么要写博客？</strong></p><p>后来想明白了 —— 写代码的时候总在解决重复的问题，解决完就忘。写下来，下次能查；写下来，逼自己讲清楚；写下来，也许能帮到另一个正在搜同样问题的人。就这样。</p><h2>技术选型</h2><p>选型上我没有追新，原则是<strong>每一层都能自己讲明白</strong>：</p><ul><li><strong>SpringBoot</strong> —— 免去一堆 XML，起步快</li><li><strong>Thymeleaf</strong> —— 服务端渲染，SEO 友好，不用前后端分离那套复杂度</li><li><strong>MyBatis</strong> —— SQL 可控，排查问题直观</li><li><strong>PageHelper</strong> —— 分页交给插件，别手写 limit</li><li><strong>MySQL / H2</strong> —— 生产 MySQL，本地 H2 开箱即跑</li></ul><blockquote><p>选型的第一原则不是「哪个最强」，而是「哪个出问题时我能快速定位」。</p></blockquote><h2>分层结构</h2><p>标准的四层，不玩花样：</p><pre><code>com.miguang.blog\n├── entity      实体，和表一一对应\n├── mapper      数据访问接口 + XML\n├── service     业务逻辑（接口 + 实现）\n├── controller  接收请求、组装视图\n├── config      拦截器、异常处理、配置绑定\n└── common      统一响应、工具类、常量</code></pre><p>写的时候有个习惯值得说：<strong>Controller 里不写业务判断</strong>。业务判断全在 Service，Controller 只负责参数接收和视图返回。这样后面改需求，改一处就行。</p><h2>统一响应与全局异常</h2><p>所有 AJAX 接口返回同一个结构，前端处理起来就简单了：</p><pre><code>{\n  &quot;code&quot;: 200,\n  &quot;msg&quot;: &quot;操作成功&quot;,\n  &quot;data&quot;: {}\n}</code></pre><p>异常统一由 <code>@ControllerAdvice</code> 兜住，页面请求跳到友好错误页，AJAX 请求返回 JSON。<strong>用户永远不该看到白底黑字的堆栈</strong>。</p><h2>登录拦截</h2><p>后台路径统一拦截，防止有人在地址栏直接敲 <code>/admin/blog/list</code> 绕过登录：</p><pre><code>registry.addInterceptor(new LoginInterceptor())\n        .addPathPatterns(&quot;/admin/**&quot;)\n        .excludePathPatterns(&quot;/admin/login&quot;, &quot;/admin/doLogin&quot;);</code></pre><p>这里有个细节：AJAX 请求要返回 401 JSON 而不是重定向 —— 否则前端拿到一整个 HTML 页面，<code>r.json()</code> 直接抛错，排查半天才发现是重定向。</p><h2>最后</h2><p>站搭起来了，接下来就是持续往里填东西。技术部分到这儿差不多了，剩下的都是耐心活。</p><p>如果你也想搭一个，建议先别急着比框架，先想清楚<strong>你会不会一直写</strong>。工具再顺手，不写也是白搭。</p>"
+    },
+    {
+      "title": "MyBatis 的 resultMap：一对一、一对多到底怎么写",
+      "category": "后端笔记",
+      "tags": "MyBatis,ORM,后端",
+      "cover": "/img/cover/02.jpg",
+      "views": 1420,
+      "likeCount": 78,
+      "recommend": 1,
+      "daysAgo": 5,
+      "summary": "resultMap 是 MyBatis 里最容易写错也最容易上瘾的部分。这篇文章用实际表结构把 association 和 collection 讲透。",
+      "content": "<p>很多人用 MyBatis 只用到 <code>resultType</code>，遇到关联查询就开始拼字符串。其实 <code>resultMap</code> 才是它真正的杀手锏。</p><h2>先看问题</h2><p>假设我们有博客表和分类表，博客属于一个分类，分类下面有多篇博客。用 <code>resultType</code> 只能把扁平的结果映射成一个对象，分类字段会散在博客对象里 —— 这显然不对。</p><h2>map-underscore-to-camel-case</h2><p>第一个要开的配置：</p><pre><code>mybatis:\n  configuration:\n    map-underscore-to-camel-case: true</code></pre><p>开了之后 <code>create_time</code> 会自动映射到 <code>createTime</code>，能省掉一大堆 <code>&lt;result&gt;</code>。但注意：<strong>只有下划线转驼峰能自动，关联对象不能</strong>。</p><h2>一对一：association</h2><p>博客 → 分类是典型的一对一（严格说多对一）：</p><pre><code>&lt;resultMap id=&quot;BlogMap&quot; type=&quot;Blog&quot;&gt;\n  &lt;id property=&quot;id&quot; column=&quot;id&quot;/&gt;\n  &lt;result property=&quot;title&quot; column=&quot;title&quot;/&gt;\n  &lt;association property=&quot;category&quot; javaType=&quot;Category&quot;&gt;\n    &lt;id property=&quot;id&quot; column=&quot;c_id&quot;/&gt;\n    &lt;result property=&quot;name&quot; column=&quot;c_name&quot;/&gt;\n  &lt;/association&gt;\n&lt;/resultMap&gt;</code></pre><p>SQL 里要给关联表的列起别名，避免和主表冲突：</p><pre><code>SELECT b.*, c.id AS c_id, c.name AS c_name\nFROM t_blog b LEFT JOIN t_category c ON c.id = b.category_id</code></pre><h2>一对多：collection</h2><p>分类 → 博客列表反过来写。这里有个<strong>性能陷阱</strong>：</p><pre><code>&lt;!-- 不推荐：N+1 查询 --&gt;\n&lt;collection property=&quot;blogs&quot; column=&quot;id&quot;\n            select=&quot;selectByCategoryId&quot;/&gt;</code></pre><p>N+1 是指查 1 次分类，再对每个分类查 1 次博客。分类一多，SQL 数量爆炸。</p><p>更稳的做法是<strong>查一次、用 Java 组装</strong>。本站的楼中楼评论就是这么干的：</p><pre><code>List&lt;Comment&gt; all = commentMapper.selectByBlogId(blogId);\nMap&lt;Integer, Comment&gt; index = new LinkedHashMap&lt;&gt;();\nfor (Comment c : all) index.put(c.getId(), c);\n\nList&lt;Comment&gt; roots = new ArrayList&lt;&gt;();\nfor (Comment c : all) {\n    if (c.getParentId() == 0) {\n        roots.add(c);\n    } else {\n        index.get(c.getParentId()).getChildren().add(c);\n    }\n}\nreturn roots;</code></pre><p>两次遍历，零递归查询，能撑任意层级。</p><h2>踩过的坑</h2><ul><li><code>&lt;id&gt;</code> 标签必须有，否则 MyBatis 无法去重，集合会重复</li><li>别名一定要起，<code>id</code> 冲突会导致映射错乱</li><li><code>call-setters-on-nulls: true</code> 要开，不然返回 Map 时 null 字段会消失</li></ul><p>就这些。resultMap 写熟了确实爽，尤其是能精确控制每一列的映射关系。</p>"
+    },
+    {
+      "title": "Thymeleaf 常用语法速查（含踩坑记录）",
+      "category": "前端杂谈",
+      "tags": "Thymeleaf,模板引擎,前端",
+      "cover": "/img/cover/03.jpg",
+      "views": 980,
+      "likeCount": 45,
+      "recommend": 0,
+      "daysAgo": 8,
+      "summary": "把日常写页面时最常用的 Thymeleaf 语法整理成一张速查表，附带几个我真实踩过的坑。",
+      "content": "<h2>为什么用 Thymeleaf</h2><p>最大的好处是<strong>原型即页面</strong>：HTML 文件用浏览器直接打开就能看，不用起服务。这对调样式太友好了。</p><h2>基础语法</h2><pre><code>&lt;!-- 文本 --&gt;\n&lt;span th:text=&quot;${blog.title}&quot;&gt;占位&lt;/span&gt;\n\n&lt;!-- 不转义的 HTML（正文渲染） --&gt;\n&lt;div th:utext=&quot;${blog.content}&quot;&gt;&lt;/div&gt;\n\n&lt;!-- 链接 --&gt;\n&lt;a th:href=&quot;@{'/blog/' + ${blog.id}}&quot;&gt;详情&lt;/a&gt;\n\n&lt;!-- 条件 --&gt;\n&lt;span th:if=&quot;${blog.recommend == 1}&quot;&gt;推荐&lt;/span&gt;\n&lt;span th:unless=&quot;${isAdmin}&quot;&gt;游客&lt;/span&gt;\n\n&lt;!-- 循环 --&gt;\n&lt;div th:each=&quot;b, st : ${list}&quot;&gt;\n  &lt;span th:text=&quot;${st.count}&quot;&gt;1&lt;/span&gt;\n&lt;/div&gt;\n\n&lt;!-- 类名切换 --&gt;\n&lt;a th:classappend=&quot;${active} ? 'on' : ''&quot;&gt;首页&lt;/a&gt;\n\n&lt;!-- 内联 JS --&gt;\n&lt;script th:inline=&quot;javascript&quot;&gt;\n  var list = /*[[${playlist}]]*/ [];\n&lt;/script&gt;</code></pre><h2>字符串与日期</h2><pre><code>&lt;!-- 字符串工具 --&gt;\n${#strings.startsWith(uri, '/admin')}\n${#strings.substring(month, 0, 4)}\n${#strings.isEmpty(name)}\n\n&lt;!-- 日期 --&gt;\n${#dates.format(blog.createTime, 'yyyy-MM-dd HH:mm')}\n\n&lt;!-- 集合 --&gt;\n${#lists.size(list)}\n${#lists.isEmpty(list)}</code></pre><h2>调用 Java 静态方法</h2><p>这个很好用，可以把格式化逻辑放 Java 里而不是模板里：</p><pre><code>${T(com.miguang.blog.common.TimeUtils).ago(comment.createTime)}\n${T(com.miguang.blog.common.Utils).firstChar(nickname)}</code></pre><h2>递归片段（楼中楼的关键）</h2><p>Thymeleaf 3 支持片段自递归，评论的无限层级就靠这个：</p><pre><code>&lt;th:block th:fragment=&quot;commentNodes(nodes)&quot;&gt;\n  &lt;div th:each=&quot;c : ${nodes}&quot;&gt;\n    ...\n    &lt;div th:if=&quot;${!c.children.isEmpty()}&quot;&gt;\n      &lt;th:block th:replace=\n        &quot;~{fragments/layout :: commentNodes(${c.children})}&quot;/&gt;\n    &lt;/div&gt;\n  &lt;/div&gt;\n&lt;/th:block&gt;</code></pre><h2>踩过的坑</h2><ul><li><strong>th:replace 和 th:insert 不一样</strong>：replace 会替换掉自身标签，insert 是塞进去。用混了会出现莫名其妙的多层 div。</li><li><strong>th:each 里拿索引</strong>：要用第二个参数 <code>st.count</code>，不是 <code>${i}</code>。</li><li><strong>开发期一定要关缓存</strong>：<code>spring.thymeleaf.cache: false</code>，否则改完页面刷新没反应，以为自己改错文件了。</li><li><strong>字符串拼接</strong>：<code>@{'/blog/' + ${id}}</code> 里的 ${} 不能省。</li></ul><p>语法不多，真正写起来就这几个。记不住就存书签，看得多了自然就顺了。</p>"
+    },
+    {
+      "title": "楼中楼评论的设计：一次查询搞定无限层级",
+      "category": "后端笔记",
+      "tags": "Java,递归,评论系统,数据结构",
+      "cover": "/img/cover/04.jpg",
+      "views": 1655,
+      "likeCount": 88,
+      "recommend": 1,
+      "daysAgo": 11,
+      "summary": "评论的楼中楼是个经典问题。这篇文章讲清楚为什么不能用递归查库，以及一次查询怎么组装任意深度的树。",
+      "content": "<p>楼中楼是我做这个博客时花时间最多的一块。不是因为难，是因为<strong>最初的写法性能很糟</strong>。</p><h2>表结构</h2><p>极简，就一个自关联字段：</p><pre><code>CREATE TABLE t_comment (\n    id        INT AUTO_INCREMENT PRIMARY KEY,\n    blog_id   INT NOT NULL,\n    parent_id INT DEFAULT 0,   -- 0 表示顶层\n    nickname  VARCHAR(50),\n    content   VARCHAR(1000),\n    is_admin  TINYINT DEFAULT 0\n);</code></pre><h2>第一版：递归查库（不要这么写）</h2><pre><code>List&lt;Comment&gt; getTree(Integer blogId) {\n    List&lt;Comment&gt; roots = mapper.selectByParent(blogId, 0);\n    for (Comment c : roots) {\n        c.setChildren(getTree(blogId));  // 每条评论一次 SQL\n    }\n    return roots;\n}</code></pre><p>20 条评论会打出 <strong>21 次 SQL</strong>。评论一多，页面直接卡住。这就是典型的 N+1。</p><h2>第二版：一次查询 + 两遍遍历</h2><p>思路很简单：把所有评论一次查出来，在内存里建索引，再挂树。</p><pre><code>public List&lt;Comment&gt; listTree(Integer blogId) {\n    // 1. 一次查全部（按时间正序）\n    List&lt;Comment&gt; all = commentMapper.selectByBlogId(blogId);\n\n    // 2. 第一遍：建 id -&gt; 实体 的索引\n    Map&lt;Integer, Comment&gt; index = new LinkedHashMap&lt;&gt;();\n    for (Comment c : all) {\n        c.setChildren(new ArrayList&lt;&gt;());\n        index.put(c.getId(), c);\n    }\n\n    // 3. 第二遍：按 parentId 挂到父节点的 children 上\n    List&lt;Comment&gt; roots = new ArrayList&lt;&gt;();\n    for (Comment c : all) {\n        Integer pid = c.getParentId();\n        if (pid == null || pid == 0) {\n            roots.add(c);\n        } else {\n            Comment parent = index.get(pid);\n            if (parent != null) {\n                c.setReplyToNickname(parent.getNickname());\n                parent.getChildren().add(c);\n            } else {\n                roots.add(c);  // 父评论被删了，兜底为顶层\n            }\n        }\n    }\n    return roots;\n}</code></pre><p>两次 O(n) 遍历，任意深度，<strong>SQL 只有一次</strong>。</p><h2>三个容易被忽略的细节</h2><ul><li><strong>用 LinkedHashMap</strong>：保持插入顺序，输出顺序才和 SQL 一致。HashMap 会让评论顺序随机跳动。</li><li><strong>父节点找不到要兜底</strong>：管理员删了父评论，子评论不能跟着消失。第 3 步里的 else 分支就是干这个的。</li><li><strong>「回复 @某人」在服务端标记</strong>：不要在模板里再查一次父节点，第二遍遍历时顺手就设置了。</li></ul><h2>删除的处理</h2><p>删除父评论时，子评论怎么办？两种策略：</p><ul><li>级联删除 —— 简单但会误伤，用户会觉得评论凭空消失</li><li><strong>提升为顶层</strong> —— 我选的这个</li></ul><pre><code>@Transactional\npublic int delete(Integer id) {\n    commentMapper.resetParent(id);   // 子评论 parent_id 置 0\n    return commentMapper.deleteById(id);\n}</code></pre><h2>小结</h2><p>核心就一句话：<strong>把递归从数据库搬到内存</strong>。数据量不大时，一次查询 + 内存组装永远比递归查库快得多，而且代码更好读。</p>"
+    },
+    {
+      "title": "PageHelper 分页插件的三个坑",
+      "category": "后端笔记",
+      "tags": "PageHelper,MyBatis,分页",
+      "cover": "/img/cover/05.jpg",
+      "views": 1230,
+      "likeCount": 62,
+      "recommend": 0,
+      "daysAgo": 14,
+      "summary": "PageHelper 用起来一行代码搞定分页，但它在三个地方会悄悄咬你一口。这篇记录我踩到的坑和规避方法。",
+      "content": "<p>PageHelper 的分页确实方便，一行代码：</p><pre><code>PageHelper.startPage(pageNum, pageSize);\nList&lt;Blog&gt; list = blogMapper.selectList(params);\nPageInfo&lt;Blog&gt; info = new PageInfo&lt;&gt;(list);</code></pre><p>但下面三个坑我都踩过。</p><h2>坑一：startPage 只对「紧跟着的第一条查询」生效</h2><p>这是最容易出错的。写成这样就废了：</p><pre><code>PageHelper.startPage(1, 10);\nif (keyword != null) {\n    count = mapper.count(keyword);   // 这条被分页了！\n}\nList&lt;Blog&gt; list = mapper.selectList(params); // 这条没分页</code></pre><p><strong>规则</strong>：<code>startPage</code> 之后必须紧跟目标查询，中间不能插任何 SQL，包括 count、字典查询、日志入库。</p><p>我当时的做法是把所有参数拼好，再统一调用：</p><pre><code>Map&lt;String, Object&gt; params = new HashMap&lt;&gt;();\nparams.put(&quot;keyword&quot;, keyword);\nparams.put(&quot;categoryId&quot;, categoryId);\n// ... 参数准备完毕\n\nPageHelper.startPage(pageNum, pageSize);\nList&lt;Blog&gt; list = blogMapper.selectList(params);   // 干净利落</code></pre><h2>坑二：线程变量没清理</h2><p>PageHelper 用 ThreadLocal 传分页参数。如果某次查询因为异常没走到，<strong>分页参数可能残留在当前线程</strong>，污染下一次请求（Tomcat 线程是复用的）。</p><p>解决办法是配置 <code>reasonable</code> 并保证 startPage 后立即查询；极端情况下可以手动清理：</p><pre><code>try {\n    PageHelper.startPage(pageNum, pageSize);\n    return mapper.selectList(params);\n} finally {\n    PageHelper.clearPage();\n}</code></pre><h2>坑三：count 查询被优化掉或算错</h2><p>PageHelper 会自动生成 count SQL，但它会做一些「智能」简化，比如去掉 order by。绝大多数情况没问题，但如果你的 SQL 里有 <code>group by</code> 或者复杂的子查询，count 结果可能不对。</p><p>这时候可以关闭 count 查询优化：</p><pre><code>pagehelper:\n  reasonable: true              # 页码越界自动修正\n  support-methods-arguments: true\n  params: count=countSql\n  # 复杂 SQL 可以指定不优化 count\n  count-column: id</code></pre><h2>顺带说一下 reasonable</h2><p><code>reasonable: true</code> 是个很实用的开关：页码超过总页数时自动回到最后一页，小于 1 时回到第一页。省掉一堆边界判断。</p><p>但要小心 —— 它会让「查询第 999 页」这种请求静默变成「第 2 页」。如果你需要前端知道越界了，就得自己判断 <code>pageNum &gt; pages</code>。</p><h2>总结</h2><p>PageHelper 好用，但它是个「隐式魔法」。用它的前提是<strong>知道它在你背后改了什么 SQL</strong>。把它当黑盒用，早晚会在这里浪费时间。</p>"
+    },
+    {
+      "title": "MySQL 索引优化：从一次慢查询说起",
+      "category": "数据库",
+      "tags": "MySQL,索引,SQL优化,性能",
+      "cover": "/img/cover/06.jpg",
+      "views": 2010,
+      "likeCount": 112,
+      "recommend": 1,
+      "daysAgo": 17,
+      "summary": "一条看起来没问题的 SQL 跑了 3 秒。这篇从 EXPLAIN 出发，把索引失效的几种典型情况和排查思路理一遍。",
+      "content": "<p>事情是这样的：博客列表接口某天突然变慢，从 50ms 变成 3 秒。数据量其实不大，才几万条。</p><h2>先看 EXPLAIN</h2><pre><code>EXPLAIN SELECT * FROM t_blog\nWHERE DATE(create_time) = '2026-09-01';\n\n+----+-------+------+---------------+------+---------+\n| id | type  | key  | rows          | Extra          |\n+----+-------+------+---------------+------+---------+\n|  1 | ALL   | NULL | 48213         | Using where    |\n+----+-------+------+---------------+------+---------+</code></pre><p>两个信号很明显：</p><ul><li><code>type = ALL</code> —— 全表扫描</li><li><code>key = NULL</code> —— 索引根本没用上</li></ul><h2>原因：对索引列用了函数</h2><p><code>create_time</code> 上是有索引的，但 <code>DATE(create_time)</code> 把列包进了函数里。<strong>索引存的是列的原始值，一旦被函数包裹，MySQL 就没法用索引定位了</strong>。</p><p>改成范围查询：</p><pre><code>SELECT * FROM t_blog\nWHERE create_time &gt;= '2026-09-01 00:00:00'\n  AND create_time &lt;  '2026-09-02 00:00:00';</code></pre><p>再看 EXPLAIN：<code>type = range</code>，<code>key = idx_blog_time</code>，<code>rows</code> 从 4.8 万降到 30。耗时 3 秒 → 12 毫秒。</p><h2>几个常见的索引失效场景</h2><h3>1. 隐式类型转换</h3><pre><code>-- phone 是 varchar，传了数字\nSELECT * FROM t_user WHERE phone = 13800000000;\n-- 等价于 WHERE CAST(phone AS SIGNED) = ...，索引失效</code></pre><h3>2. 前导通配的 LIKE</h3><pre><code>-- 能用索引\nWHERE title LIKE 'Spring%'\n-- 不能用索引\nWHERE title LIKE '%Spring%'</code></pre><p>所以本站的关键字搜索是<strong>接受全表扫描</strong>的 —— 数据量小，没必要为了它上全文索引。知道自己在哪里妥协，比盲目优化重要。</p><h3>3. 最左前缀原则</h3><pre><code>-- 联合索引 (a, b, c)\nWHERE a = 1 AND b = 2          -- ✅ 用到 a, b\nWHERE b = 2 AND c = 3          -- ❌ 用不到\nWHERE a = 1 AND c = 3          -- ⚠️ 只用到 a</code></pre><h3>4. OR 连接非索引列</h3><pre><code>-- summary 没索引，整个条件退化成全表扫描\nWHERE title = 'x' OR summary = 'y'</code></pre><h2>索引不是越多越好</h2><p>索引要占空间，还要在每次写入时维护。我的原则：</p><ul><li><strong>WHERE、ORDER BY、JOIN ON</strong> 里高频出现的列才建索引</li><li>区分度低的列（比如性别、状态）单独建索引意义不大</li><li>联合索引注意顺序：区分度高的放前面</li><li>写多读少的表，索引要克制</li></ul><h2>排查流程小结</h2><ol><li>打开慢查询日志，找到具体的 SQL</li><li>EXPLAIN 看 type 和 key</li><li>type 是 ALL 就找为什么索引没用上</li><li>检查：有没有函数、有没有隐式转换、有没有前导通配、联合索引顺序对不对</li><li>改完再 EXPLAIN 验证</li></ol><p>这套流程走下来，大部分慢查询都能定位。真正难的从来不是优化技巧，而是<strong>知道是哪条 SQL 慢</strong>。</p>"
+    },
+    {
+      "title": "Java 8 Stream 实战：把 for 循环都换掉",
+      "category": "后端笔记",
+      "tags": "Java,Stream,函数式编程",
+      "cover": "/img/cover/07.jpg",
+      "views": 1580,
+      "likeCount": 91,
+      "recommend": 0,
+      "daysAgo": 21,
+      "summary": "Stream 不是为了炫技，是为了让「过滤、映射、分组、排序」这些意图直接写在代码里。这篇全是本站真实用到的例子。",
+      "content": "<p>刚学 Stream 的时候容易走极端，什么都想用一行链式调用解决。后来发现判断标准很简单：<strong>这段代码读起来更像「说做什么」还是「说怎么做」</strong>。</p><h2>过滤 + 映射</h2><pre><code>// for 循环版本\nList&lt;String&gt; titles = new ArrayList&lt;&gt;();\nfor (Blog b : blogs) {\n    if (b.getRecommend() == 1) {\n        titles.add(b.getTitle());\n    }\n}\n\n// Stream 版本\nList&lt;String&gt; titles = blogs.stream()\n        .filter(b -&gt; b.getRecommend() == 1)\n        .map(Blog::getTitle)\n        .collect(Collectors.toList());</code></pre><h2>分组：标签云统计</h2><p>本站标签云就是把所有博客的 <code>tags</code> 字段拆开数一数：</p><pre><code>List&lt;String&gt; tagStrings = blogMapper.selectAllTags();\n\nMap&lt;String, Integer&gt; counter = new HashMap&lt;&gt;();\nfor (String s : tagStrings) {\n    if (s == null) continue;\n    for (String t : s.split(&quot;,&quot;)) {\n        String tag = t.trim();\n        if (!tag.isEmpty()) {\n            counter.put(tag, counter.getOrDefault(tag, 0) + 1);\n        }\n    }\n}</code></pre><p>用 Stream 可以写成：</p><pre><code>Map&lt;String, Long&gt; counter = tagStrings.stream()\n        .filter(Objects::nonNull)\n        .flatMap(s -&gt; Arrays.stream(s.split(&quot;,&quot;)))\n        .map(String::trim)\n        .filter(s -&gt; !s.isEmpty())\n        .collect(Collectors.groupingBy(s -&gt; s, Collectors.counting()));</code></pre><p><code>flatMap</code> 是关键 —— 它把「一个字符串含多个标签」摊平成一条条标签。</p><h2>排序：按出现次数倒序</h2><pre><code>// 传统写法要有匿名内部类，啰嗦\nCollections.sort(list, new Comparator&lt;TagVo&gt;() {\n    @Override\n    public int compare(TagVo a, TagVo b) {\n        return b.getCount() - a.getCount();\n    }\n});\n\n// Lambda\nlist.sort(Comparator.comparingInt(TagVo::getCount).reversed());</code></pre><pre><code></code></pre><h2>Joining：拼字符串</h2><pre><code>String tagStr = blog.getTagArray().length == 0\n        ? &quot;&quot;\n        : String.join(&quot;、&quot;, blog.getTagArray());</code></pre><h2>Optional 别滥用</h2><p>Optional 的初衷是当返回值，不是当字段类型，也不是到处 <code>.get()</code>：</p><pre><code>// 不推荐：和 if (x != null) 没区别，还更容易 NPE\nUser u = repo.find(id).get();\n\n// 推荐：给默认值\nUser u = repo.find(id).orElseThrow(\n        () -&gt; new BlogException(&quot;用户不存在&quot;));</code></pre><h2>什么时候别用 Stream</h2><ul><li><strong>有副作用</strong>：循环里要写数据库、发消息，老老实实 for</li><li><strong>需要 break / continue / return</strong>：Stream 没有干净的替代</li><li><strong>有中间状态变量</strong>：链式反而更难懂</li><li><strong>性能敏感的热点路径</strong>：Stream 有对象创建开销，for 更快</li></ul><h2>小结</h2><p>Stream 最大的价值不是短，是<strong>意图明确</strong>。<code>filter</code> + <code>map</code> + <code>collect</code> 一眼就知道在做什么，而嵌套 for 循环得逐行读。适可而止地用，代码质量会明显不一样。</p>"
+    },
+    {
+      "title": "从零理解 Spring 的 IOC 与 AOP",
+      "category": "后端笔记",
+      "tags": "Spring,IOC,AOP,原理",
+      "cover": "/img/cover/08.jpg",
+      "views": 2240,
+      "likeCount": 134,
+      "recommend": 1,
+      "daysAgo": 26,
+      "summary": "不理解 IOC 和 AOP，用 Spring 就只是在抄配置。这篇用最少的代码把这两个概念讲明白。",
+      "content": "<p>面试必问，但很多人答的都是背下来的。这篇试着用「如果不用 Spring 会怎样」来讲。</p><h2>IOC：控制反转</h2><p>先看没 Spring 的时候怎么组织对象：</p><pre><code>public class BlogController {\n    private BlogService service = new BlogServiceImpl();\n}\n\npublic class BlogServiceImpl {\n    private BlogMapper mapper = new BlogMapperImpl();\n}</code></pre><p>问题一眼可见：<strong>上层直接 new 下层，改下层的实现要动上层的代码</strong>。三层嵌套，换一个实现要改三处。</p><p>IOC 做的事就是把「new 的权力」交出去：</p><pre><code>@Service\npublic class BlogServiceImpl implements BlogService {\n    @Autowired\n    private BlogMapper mapper;    // 谁来 new？容器\n}\n\n@RestController\npublic class BlogController {\n    @Autowired\n    private BlogService service;  // 谁来 new？容器\n}</code></pre><p>「控制反转」四个字的含义：<strong>对象创建的控制权，从代码反转到了容器</strong>。</p><h2>依赖注入的三种方式</h2><pre><code>// 1. 构造器注入（推荐，final 字段 + 便于测试）\nprivate final BlogService service;\npublic BlogController(BlogService service) {\n    this.service = service;\n}\n\n// 2. Setter 注入\n@Autowired\npublic void setService(BlogService s) { this.service = s; }\n\n// 3. 字段注入（最省事，但不推荐）\n@Autowired\nprivate BlogService service;</code></pre><p>字段注入为什么不好？因为依赖被隐藏了 —— 看构造函数不知道这个类需要什么，测试时也没法方便的注入 mock。本站因为是教学项目，用的字段注入，但生产代码建议构造器注入。</p><h2>Bean 的生命周期</h2><p>简单记：</p><ol><li>扫描到 <code>@Component</code> / <code>@Service</code> 等注解</li><li>实例化（调用构造函数）</li><li>属性填充（依赖注入）</li><li>执行 <code>@PostConstruct</code></li><li><strong>执行后置处理器</strong>（AOP 代理就在这一步生成）</li><li>放入单例池，可以被使用了</li><li>容器关闭时执行 <code>@PreDestroy</code></li></ol><p>第 5 步很关键 —— <strong>AOP 代理是在 Bean 初始化完成后替换掉原对象的</strong>。</p><h2>AOP：面向切面</h2><p>典型需求：每个 Service 方法都要记日志、算耗时、开事务。</p><pre><code>public void save(Blog blog) {\n    long start = System.currentTimeMillis();\n    log.info(&quot;进入 save&quot;);\n    try {\n        // 真正的业务\n    } finally {\n        log.info(&quot;耗时 {}&quot;, System.currentTimeMillis() - start);\n    }\n}</code></pre><p>这个方法如果散落在几十个 Service 里，就是灾难。AOP 把它抽出来：</p><pre><code>@Aspect\n@Component\npublic class LogAspect {\n\n    @Around(&quot;execution(* com.miguang.blog.service.impl.*.*(..))&quot;)\n    public Object around(ProceedingJoinPoint pjp) throws Throwable {\n        long start = System.currentTimeMillis();\n        String name = pjp.getSignature().getName();\n        try {\n            return pjp.proceed();       // 调用原方法\n        } finally {\n            log.info(&quot;{}.{} 耗时 {} ms&quot;, \n                     pjp.getTarget().getClass().getSimpleName(),\n                     name, System.currentTimeMillis() - start);\n        }\n    }\n}</code></pre><h2>@Transactional 就是 AOP</h2><pre><code>@Transactional(rollbackFor = Exception.class)\npublic int delete(Integer id) {\n    commentMapper.deleteByBlogId(id);\n    return blogMapper.deleteById(id);\n}</code></pre><p>这行注解的本质：Spring 用 AOP 给你的方法套了一层代理，代理里做的事是</p><pre><code>开启事务 . . .\ntry {\n    result = 原方法();\n    commit();\n} catch (Exception e) {\n    rollback();\n    throw e;\n}</code></pre><h2>两个经典失效场景</h2><ul><li><strong>同类内部调用</strong>：<code>this.otherMethod()</code> 走的是原对象，不经过代理，事务不生效</li><li><strong>方法不是 public</strong>：Spring 默认只代理 public 方法</li><li><strong>异常被吞了</strong>：catch 住没 rethrow，代理看不到异常就不会回滚</li></ul><h2>最后</h2><p>IOC 解决的是<strong>对象怎么来</strong>，AOP 解决的是<strong>公共逻辑怎么复用</strong>。把这两点想通，Spring 的绝大部分注解都能猜出它是干什么的。</p>"
+    },
+    {
+      "title": "把 SpringBoot 项目部署到阿里云服务器",
+      "category": "项目实战",
+      "tags": "部署,Linux,SpringBoot,运维",
+      "cover": "/img/cover/09.jpg",
+      "views": 1190,
+      "likeCount": 54,
+      "recommend": 0,
+      "daysAgo": 32,
+      "summary": "从打 jar 包到 nginx 反代，再到开机自启和日志切割。一篇完整的上线流程，附我遇到的那些报错。",
+      "content": "<p>本地跑得再好，不上线就不算做完。这篇记录整个部署过程。</p><h2>一、打包</h2><pre><code>mvn clean package -DskipTests\nls target/\n# miguang-blog.jar</code></pre><p>SpringBoot 的 <code>repackage</code> 会把依赖一起打进去，所以这一个 jar 就能跑。</p><h2>二、上传</h2><pre><code>scp target/miguang-blog.jar root@your-server:/opt/miguang/\nscp -r sql/ root@your-server:/opt/miguang/sql/</code></pre><h2>三、服务器环境</h2><pre><code># 装 JDK 8\nyum install -y java-1.8.0-openjdk\n\n# 装 MySQL 8 并建库\nmysql -uroot -p\nCREATE DATABASE miguang_blog DEFAULT CHARACTER SET utf8mb4;\nsource /opt/miguang/sql/miguang_mysql.sql;</code></pre><p><strong>注意字符集一定要 utf8mb4</strong>。用 utf8 会导致 emoji 存不进去（utf8 在 MySQL 里只有 3 字节）。我分类图标全是 emoji，第一次部署就是这个坑，页面上一堆问号。</p><h2>四、启动</h2><pre><code>cd /opt/miguang\nnohup java -jar miguang-blog.jar \\\n  --spring.profiles.active=mysql \\\n  > logs/app.log 2>&1 &\n\n# 验证\ntail -f logs/app.log\ncurl http://127.0.0.1:8080</code></pre><h2>五、systemd 托管（别用 nohup）</h2><p>nohup 有个问题：服务器重启后服务不会自己起来。用 systemd：</p><pre><code>[Unit]\nDescription=Miguang Blog\nAfter=network.target mysql.service\n\n[Service]\nType=simple\nUser=root\nWorkingDirectory=/opt/miguang\nExecStart=/usr/bin/java -Xms256m -Xmx512m -jar /opt/miguang/miguang-blog.jar --spring.profiles.active=mysql\nRestart=on-failure\nRestartSec=10\nStandardOutput=append:/opt/miguang/logs/app.log\n\n[Install]\nWantedBy=multi-user.target</code></pre><pre><code>systemctl daemon-reload\nsystemctl enable miguang    # 开机自启\nsystemctl start miguang\nsystemctl status miguang</code></pre><h2>六、Nginx 反向代理</h2><pre><code>server {\n    listen 80;\n    server_name your-domain.com;\n\n    # 静态资源交给 nginx，减轻 Tomcat 压力\n    location /css/ { root /opt/miguang/static; }\n    location /js/  { root /opt/miguang/static; }\n    location /img/ { root /opt/miguang/static; }\n\n    location / {\n        proxy_pass http://127.0.0.1:8080;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_set_header X-Forwarded-Proto $scheme;\n    }\n}</code></pre><p><strong>X-Forwarded-For 一定要带上</strong>，否则你后台拿到的所有访客 IP 都是 127.0.0.1。</p><h2>七、日志切割</h2><p>日志不切，磁盘迟早爆：</p><pre><code># /etc/logrotate.d/miguang\n/opt/miguang/logs/*.log {\n    daily\n    rotate 14\n    compress\n    missingok\n    notifempty\n    copytruncate\n}</code></pre><h2>踩过的报错</h2><ul><li><code>Access denied for user 'root'@'localhost'</code> —— MySQL 8 的认证插件是 <code>caching_sha2_password</code>，驱动版本太低连不上，升到 8.0.x 驱动</li><li><code>Communications link failure</code> —— 连接串少了 <code>serverTimezone</code> 和 <code>useSSL=false</code></li><li>中文乱码 —— 数据库字符集、连接串、JVM 的 <code>-Dfile.encoding=UTF-8</code> 三处都要对</li><li><strong>端口安全组没开</strong> —— 最气人的一种，本地 curl 正常，外网访问不到，查了两小时</li></ul><h2>最后</h2><p>部署这件事，第一次很痛苦，第二次就顺了。建议第一次部署时把每条命令都记下来，写成一个 <code>deploy.md</code>。下次照着抄，五分钟上线。</p>"
+    },
+    {
+      "title": "给博客加个雪花特效和 Live2D 看板娘",
+      "category": "前端杂谈",
+      "tags": "Canvas,JavaScript,Live2D,特效",
+      "cover": "/img/cover/10.jpg",
+      "views": 870,
+      "likeCount": 47,
+      "recommend": 0,
+      "daysAgo": 38,
+      "summary": "写代码之余总想给站里加点没用的东西。这篇讲两个小玩意：canvas 粒子特效，以及怎么把看板娘搬到本地跑。",
+      "content": "<h2>一、飘落粒子</h2><p>后端人写 canvas 的第一反应就是「这不就是个循环吗」。思路确实简单：</p><ol><li>造 N 个粒子，每个有位置和速度</li><li>每帧更新位置</li><li>超出边界就重置到顶部</li><li>用 <code>requestAnimationFrame</code> 循环</li></ol><pre><code>Particle.prototype.update = function (w, h, opt) {\n    this.phase += this.phaseSpeed;\n    // 左右摆动，不然下落太死板\n    this.x += this.vx + Math.sin(this.phase) * this.swing;\n    this.y += this.vy;\n\n    // 出界就回到顶部\n    if (this.y - this.r &gt; h) {\n        this.reset(w, h, opt, false);\n    }\n};</code></pre><h3>让它不那么敷衍</h3><p>只做匀速下落太机械，加了这几样之后观感好了很多：</p><ul><li><strong>正弦摆动</strong>：<code>Math.sin(phase)</code> 让横向速度周期性变化</li><li><strong>随机相位</strong>：每个粒子的 phase 初始值随机，不然会整齐划一地一起摆</li><li><strong>大小 / 透明度随机</strong>：产生景深感</li><li><strong>鼠标斥力</strong>：粒子靠近光标被轻轻推开，这个细节最讨喜</li></ul><pre><code>// 鼠标斥力\nvar dx = this.x - mx, dy = this.y - my;\nvar d2 = dx * dx + dy * dy;\nif (d2 &lt; 13000 &amp;&amp; d2 &gt; 1) {\n    var f = (1 - d2 / 13000) * 1.5;\n    var d = Math.sqrt(d2);\n    this.x += (dx / d) * f;\n    this.y += (dy / d) * f;\n}</code></pre><h3>三个性能细节</h3><pre><code>// 1. 用 canvas 而不是一堆 DOM 元素\n// 90 个 div 做动画，浏览器重排会很吃力\n\n// 2. 按屏幕面积缩放粒子数，小屏别糊成一片\nvar scale = Math.min(1.35, Math.max(0.42,\n    (w * h) / (1440 * 860)));\n\n// 3. 标签页切到后台就停\nif (document.hidden) snow.stop();</code></pre><p>还有一点：<code>pointer-events: none</code> 一定要加，否则整个屏幕的点击都被 canvas 吃掉了，用户什么都点不了。</p><pre><code>#snow-canvas {\n    position: fixed;\n    inset: 0;\n    pointer-events: none;   /* 关键 */\n    z-index: 1;\n}</code></pre><h2>二、Live2D 看板娘</h2><p>就是左下角那个会眨眼的小人。开源项目 <code>live2d-widget</code>，官方用法很简单：</p><pre><code>&lt;script src=&quot;https://cdn.jsdelivr.net/npm/live2d-widgets@1/dist/autoload.js&quot;/&gt;</code></pre><p>但国内访问 jsdelivr 时好时坏，而且依赖一挂，看板娘就变成一个尴尬的空框。</p><h3>本地化方案</h3><p>把它的目录结构完整搬到自己的 static 下：</p><pre><code>/lib/live2d/\n├── autoload.js          # 加载器（改造过）\n├── waifu.css\n├── waifu-tips.js        # 组件本体（ES Module）\n├── live2d.min.js        # Cubism 2 核心\n└── cdn/                 # 复刻 CDN 目录结构\n    ├── model_list.json\n    └── model/Potion-Maker/Pio/\n        ├── index.json\n        ├── model.moc\n        ├── textures/\n        └── motions/</code></pre><p>改造后的 autoload.js 只改两个地方：</p><pre><code>var LIVE2D_PATH = '/lib/live2d/';\n\ninitWidget({\n    waifuPath:  LIVE2D_PATH + 'waifu-tips.json',\n    cdnPath:    LIVE2D_PATH + 'cdn/',   // 指向站内\n    cubism2Path: LIVE2D_PATH + 'live2d.min.js',\n    tools: ['hitokoto', 'switch-model', 'photo', 'info', 'quit']\n});</code></pre><h3>几个坑</h3><ul><li><strong>移动端要关掉</strong>：小屏上它会挡住内容。用 <code>screen.width &lt; 768</code> 判断，或者干脆 CSS <code>display:none</code></li><li><strong>模型文件要下全</strong>：<code>index.json</code> 里列的每个 <code>.mtn</code> 动作文件都得有，少一个就整个模型不出图。我一开始漏了 <code>Touch6.mtn</code>，排查了半天</li><li><strong>crossOrigin</strong>：贴图要设 <code>crossOrigin = 'anonymous'</code>，否则 canvas 被污染，某些浏览器直接不显示</li></ul><h2>值不值得</h2><p>说实话，这两个东西对「读文章」这件事毫无帮助，甚至有点碍事。</p><p>但博客这东西，本来就不全是给别人看的。看到自己写的东西会下雪、会有个小人跟你打招呼，心情是不一样的。<strong>这点心情，可能就是你下次还愿意打开编辑器的原因</strong>。</p>"
+    },
+    {
+      "title": "关于「稳定」这件事：一次订阅失效后的深夜记录",
+      "category": "生活随笔",
+      "tags": "随笔,工具,生活",
+      "cover": "/img/cover/11.jpg",
+      "views": 640,
+      "likeCount": 58,
+      "recommend": 0,
+      "daysAgo": 44,
+      "summary": "半夜三点节点全挂了，工作没法继续。这篇没写代码，写的是一些关于依赖别人、以及对自己负责的想法。",
+      "content": "<p>凌晨三点，写代码写到关键处要查个文档，发现所有节点都超时了。</p><p>一开始以为是本地配置坏了，重启服务、换规则、看日志，折腾四十分钟才确认：<strong>是订阅方那边出问题了</strong>。第二天看公告才知道，试用期结束，节点全线关闭。</p><h2>记录几点</h2><h3>1. 免费的东西，标的不是价格，是风险</h3><p>当初选那个服务的原因很简单：免费。用了两个月，快得不可思议，一点问题没有。于是我就把它当成基础设施了 —— 直到它消失的那一刻。</p><p>这事的教训不在于「免费不好」，而在于：<strong>我没给它准备备份方案</strong>。一个单点依赖，无论收费还是免费，出事的时候都一样致命。收费的只是跑路成本高一点，不是不会跑。</p><h3>2. 关于「测速数字」的祛魅</h3><p>之前挑服务的时候特别爱看测速图，一排绿色数字看着就舒服。后来发现那玩意儿的参考价值很有限：</p><ul><li>测速是在你网络最空闲的时候跑的</li><li>节点负载是动态的，今天快不代表明天快</li><li><strong>晚高峰的表现才是真实水平</strong>，而测速图从不标时间</li></ul><p>真正该看的是：<strong>有没有公开的稳定性记录、运营了多久、续费政策怎么变</strong>。宣传页上的数字，是营销材料，不是技术指标。</p><h3>3. 依赖别人是常态，但要知道自己依赖了什么</h3><p>这事往大说，其实不只是网络代理。项目里用的每个开源库、每个第三方 API、每个云服务，都是同一个结构：<strong>你把一部分确定性交给了别人</strong>。</p><p>成熟的做法不是「什么都不依赖」，那不现实。而是：</p><ul><li>清楚自己依赖了什么，依赖到什么程度</li><li>关键路径上留退路 —— 能本地跑的就别全放云上</li><li>重要数据自己留一份</li></ul><p>就像这个博客：文章内容存在自己的数据库里，图片存在自己的磁盘上。哪天托管服务没了，拖一个 jar 包到另一台机器上就能跑起来。这种「能搬走」的感觉，比什么 SLA 都让人安心。</p><h2>后来怎么解决的</h2><p>换了服务，同时做了两件事：</p><ol><li><strong>准备了第二套方案</strong>。不同服务商、不同协议，主备切换。多花点钱，但换来「挂了也不至于停工」</li><li><strong>把关键资料本地化</strong>。常查的文档、依赖的包，该缓存的缓存，该离线的离线</li></ol><h2>最后</h2><p>那天折腾到五点，代码也没写成。但也不是全无收获 —— 至少想明白一件事：</p><blockquote><p>把「不被卡住」当成一个需求去做，而不是等卡住了再解决。</p></blockquote><p>写代码是这样，别的方面好像也是。</p>"
+    },
+    {
+      "title": "2026 上半年的读书笔记：技术书之外的那些",
+      "category": "生活随笔",
+      "tags": "读书,随笔,总结",
+      "cover": "/img/cover/12.jpg",
+      "views": 520,
+      "likeCount": 39,
+      "recommend": 0,
+      "daysAgo": 52,
+      "summary": "半年读了十几本，真正记住的就那么几本。这篇不写书评，只写哪本书在哪个具体时刻帮到了我。",
+      "content": "<p>每年两次总结读书，是我为数不多坚持下来的习惯。上半年读了 14 本，说几本真正有印象的。</p><h2>《代码整洁之道》—— 这次是重读</h2><p>第一次读是刚工作，当时觉得「不就是命名规范吗」。重读才发现重点根本不在命名。</p><p>书里有一句我这次才看懂：<strong>「注释是承认代码表达力的失败」</strong>。以前我特别爱写注释，每行都写。现在回头看，那些注释大部分都在补救一个不该那么写的函数。</p><p>现在的做法是：<strong>先想办法让代码自己说清楚，实在说不清楚才写注释，而注释写的是「为什么」不是「是什么」</strong>。</p><pre><code>// 不好：说的是「是什么」，代码已经说了\n// 遍历列表，找出推荐的\nfor (Blog b : blogs) { if (b.getRecommend() == 1) ... }\n\n// 好：说的是「为什么」\n// 推荐位只放 3 篇，多了首页会太长，这个是产品定的\nList&lt;Blog&gt; top3 = recommend(blogMapper.selectRecommend(3));</code></pre><h2>《人月神话》—— 有本事的书会一直对</h2><p>1975 年的书，讲的是软件工程，但里面说的「向进度落后的项目添加人手只会让项目更落后」，今天依然成立。</p><p>印象最深的是关于「概念完整性」的那段。他说一个系统的设计应该像是一个人做的，哪怕实际是团队协作。想想我们维护过的那些项目 —— 一个模块三种代码风格，是不是就是「没有概念完整性」。</p><h2>《深度工作》—— 最实用的一本</h2><p>这本不算技术书，但对我的改变最大。</p><p>核心观点是：<strong>高价值的产出来自长时间的、不被打断的专注</strong>。而现代工作环境（尤其是程序员）天生在摧毁这种专注。</p><p>我试了书里的两个建议：</p><ul><li><strong>固定时段断网</strong>：每天上午 9-11 点不看不回消息。刚开始很焦虑，两周后习惯了这个节奏，那两小时的产出顶得上一整天</li><li><strong>把「浮浅工作」集中处理</strong>：邮件、群消息统一在固定时间回，而不是随时响应</li></ul><p>效果是实打实的。以前一天写 100 行还有 bug，现在两小时能写完一个模块。</p><h2>《思考，快与慢》—— 读了一半</h2><p>诚实地说，这本我没读完，一半就卡住了。内容很好，但密度太大，一次读超过二十分钟就累。</p><p>记住的一个概念是「<strong>可得性偏差</strong>」：人倾向于认为容易想起来的事发生概率更高。比如刚看到飞机失事新闻，就觉得坐飞机特别危险。</p><p>这东西对判断技术方案也有用 —— <strong>你印象最深的那个失败案例，不一定是最典型的情况</strong>。选型的时候如果只靠「我记得某某方案出过事」，那就是被可得性偏差牵着走了。</p><h2>下半年想读的</h2><ul><li>《重构》第三版 —— 打算配合实际代码读，边读边改</li><li>《数据密集型应用系统设计》—— 据说很难，慢慢啃</li><li>再找一本来读不下去的，把《思考，快与慢》读完</li></ul><h2>最后</h2><p>读书这事有个反直觉的地方：<strong>读的时候觉得收获最大的是那些「干货」，但过了半年，真正留下印象的往往是那些故事和例子</strong>。</p><p>所以现在的读法变了：不求全，不强求做笔记。读到有触动的地方停下来想一想，比抄一整本笔记管用。</p>"
+    }
+  ],
+  "friendLinks": [
+    {
+      "name": "墨鱼笔记",
+      "url": "https://example.com/moyu",
+      "logo": "/img/friend/01.svg",
+      "description": "一个写 Java 和云原生的地方，更新很勤",
+      "sortOrder": 1
+    },
+    {
+      "name": "栖木小筑",
+      "url": "https://example.com/qimu",
+      "logo": "/img/friend/02.svg",
+      "description": "前端 + 设计，页面做得比我好看多了",
+      "sortOrder": 2
+    },
+    {
+      "name": "听风博客",
+      "url": "https://example.com/tingfeng",
+      "logo": "/img/friend/03.svg",
+      "description": "做运维的，写的排查笔记非常实用",
+      "sortOrder": 3
+    },
+    {
+      "name": "拾光屋",
+      "url": "https://example.com/shiguang",
+      "logo": "/img/friend/04.svg",
+      "description": "摄影和随笔，来这里洗眼睛的",
+      "sortOrder": 4
+    },
+    {
+      "name": "南岸的小站",
+      "url": "https://example.com/nanan",
+      "logo": "/img/friend/05.svg",
+      "description": "什么都写一点，挺有意思",
+      "sortOrder": 5
+    },
+    {
+      "name": "青山算法录",
+      "url": "https://example.com/qingshan",
+      "logo": "/img/friend/06.svg",
+      "description": "算法题解写得清楚，刷题可以看看",
+      "sortOrder": 6
+    }
+  ],
+  "photos": [
+    {
+      "title": "清晨六点的窗口",
+      "url": "/img/photo/01.jpg",
+      "description": "通宵改完一个 bug，抬头看见天亮了。那一刻觉得，还挺值得的。",
+      "place": "北京 · 出租屋",
+      "shootTime": "2026-03-18",
+      "sortOrder": 1
+    },
+    {
+      "title": "误入的森林",
+      "url": "/img/photo/02.jpg",
+      "description": "本来只是想去买个咖啡，走岔了路，遇到一片光。",
+      "place": "杭州 · 龙井",
+      "shootTime": "2026-04-05",
+      "sortOrder": 2
+    },
+    {
+      "title": "雾里的山脊",
+      "url": "/img/photo/03.jpg",
+      "description": "爬到一半开始起雾，什么也看不见。等了半小时，雾散了。",
+      "place": "黄山",
+      "shootTime": "2026-04-20",
+      "sortOrder": 3
+    },
+    {
+      "title": "海边的傍晚",
+      "url": "/img/photo/04.jpg",
+      "description": "风很大，浪拍上来打了相机一身水。这张是抢救出来的。",
+      "place": "青岛 · 八大关",
+      "shootTime": "2026-05-02",
+      "sortOrder": 4
+    },
+    {
+      "title": "夜里的工位",
+      "url": "/img/photo/05.jpg",
+      "description": "同事都走了。把灯关了，只留显示器，这种时候写代码效率最高。",
+      "place": "公司",
+      "shootTime": "2026-05-16",
+      "sortOrder": 5
+    },
+    {
+      "title": "雨后的天",
+      "url": "/img/photo/06.jpg",
+      "description": "下了一场很大的雨，雨停后云裂开一道缝。",
+      "place": "上海",
+      "shootTime": "2026-06-01",
+      "sortOrder": 6
+    },
+    {
+      "title": "书桌一角",
+      "url": "/img/photo/07.jpg",
+      "description": "读了一半的书、凉了的茶、还有一堆便签。乱，但是安心。",
+      "place": "家",
+      "shootTime": "2026-06-12",
+      "sortOrder": 7
+    },
+    {
+      "title": "芦苇荡",
+      "url": "/img/photo/08.jpg",
+      "description": "风一吹，整片芦苇往同一个方向倒。看着发呆好久。",
+      "place": "苏州 · 太湖",
+      "shootTime": "2026-06-25",
+      "sortOrder": 8
+    },
+    {
+      "title": "路灯下的路",
+      "url": "/img/photo/09.jpg",
+      "description": "加班回家，这条路走了三年了。",
+      "place": "回家路上",
+      "shootTime": "2026-07-03",
+      "sortOrder": 9
+    },
+    {
+      "title": "云和山",
+      "url": "/img/photo/10.jpg",
+      "description": "第一次觉得「云海」这两个字是真的。",
+      "place": "泰山",
+      "shootTime": "2026-07-19",
+      "sortOrder": 10
+    },
+    {
+      "title": "空教室",
+      "url": "/img/photo/11.jpg",
+      "description": "回学校办事，路过以前的教室。桌椅还是那样。",
+      "place": "母校",
+      "shootTime": "2026-08-06",
+      "sortOrder": 11
+    },
+    {
+      "title": "落日与电线",
+      "url": "/img/photo/12.jpg",
+      "description": "没什么意义的构图，就是觉得好看。",
+      "place": "阳台",
+      "shootTime": "2026-08-21",
+      "sortOrder": 12
+    }
+  ],
+  "music": [
+    {
+      "title": "写代码时的背景音 Ⅰ",
+      "artist": "SoundHelix",
+      "cover": "/img/cover/01.jpg",
+      "url": "/music/track1.mp3",
+      "sortOrder": 1,
+      "lyrics": "[00:00.00]写代码时的背景音 Ⅰ\n[00:03.00]词/曲：觅光小站（演示歌词）\n[00:08.00]灯亮着 屋子里只有风扇在响\n[00:18.00]光标一闪一闪 像夜里的航标\n[00:30.00]把问题拆小一点 再小一点\n[00:42.00]便签上的待办 一条一条地划掉\n[00:56.00]编译通过的那一声 比什么都好听\n[01:10.00]喝口凉掉的咖啡 继续往下写\n[01:26.00]需求会变 变量名要起得诚实\n[01:42.00]注释留给明天的自己\n[02:00.00]愿每次提交 都离清晰更近一点\n[02:18.00]愿每个深夜 都有微光作伴\n[02:36.00]—— 间奏 ——\n[02:52.00]写完了 保存 推送\n[03:05.00]然后关灯 睡觉\n"
+    },
+    {
+      "title": "深夜调试循环 Ⅱ",
+      "artist": "SoundHelix",
+      "cover": "/img/cover/05.jpg",
+      "url": "/music/track2.mp3",
+      "sortOrder": 2,
+      "lyrics": "[00:00.00]深夜调试循环 Ⅱ\n[00:04.00]词/曲：觅光小站（演示歌词）\n[00:10.00]两点十七分 日志还在滚\n[00:24.00]加一行打印 再跑一次\n[00:38.00]二分查找 问题的边界\n[00:52.00]把猜想写下来 一条条排除\n[01:08.00]不是缓存 不是并发 不是时区\n[01:24.00]原来是那个少写的等号\n[01:40.00]修完这一行 世界安静了\n[01:58.00]窗外的天 已经有点亮\n[02:16.00]所有的循环 都是为了停下来\n[02:34.00]所有的 bug 都会有个解释\n[02:52.00]—— 间奏 ——\n[03:08.00]合上电脑 去睡一觉吧\n[03:22.00]明天再看 它还是那样\n"
+    },
+    {
+      "title": "读文档专用 BGM Ⅲ",
+      "artist": "SoundHelix",
+      "cover": "/img/cover/07.jpg",
+      "url": "/music/track3.mp3",
+      "sortOrder": 3,
+      "lyrics": "[00:00.00]读文档专用 BGM Ⅲ\n[00:04.00]词/曲：觅光小站（演示歌词）\n[00:09.00]翻到第三页 才看到前提条件\n[00:22.00]“注意”后面那句 通常最重要\n[00:36.00]示例代码 复制过来先跑一遍\n[00:50.00]跑不通 就去看源码\n[01:06.00]版本号对不上 是最常见的事\n[01:22.00]官网的 changelog 比教程诚实\n[01:38.00]做一份笔记 把坑记下来\n[01:54.00]下次就不用再踩一遍\n[02:12.00]读懂了 就写进自己的话\n[02:30.00]讲不明白 就是还没读懂\n[02:48.00]—— 间奏 ——\n[03:04.00]合上书 泡杯茶\n[03:18.00]知识慢慢来 不着急\n"
+    }
+  ],
+  "comments": [
+    {
+      "blogIndex": 0,
+      "nickname": "路过的前端",
+      "email": "fl@example.com",
+      "content": "选型思路很实在，现在网上太多一上来就上微服务的博客了。问一下封面图怎么处理的？",
+      "daysAgo": 1,
+      "replies": [
+        {
+          "nickname": "小李",
+          "isAdmin": 1,
+          "content": "封面就是普通图片，列表页用 CSS 的 object-fit: cover 裁的，比例按 900x560 出的图。上传后存到 upload 目录，通过 WebMvcConfigurer 把本地目录映射成 /upload/** 静态资源。",
+          "daysAgo": 1
+        },
+        {
+          "nickname": "路过的前端",
+          "email": "fl@example.com",
+          "content": "懂了，感谢！那图片上传大小有限制吗？",
+          "daysAgo": 1
+        },
+        {
+          "nickname": "小李",
+          "isAdmin": 1,
+          "content": "spring.servlet.multipart 里配的 10MB，另外后端也校验了后缀，只放 jpg/png/gif/webp/bmp。",
+          "daysAgo": 0
+        }
+      ]
+    },
+    {
+      "blogIndex": 0,
+      "nickname": "阿树",
+      "content": "「先想清楚你会不会一直写」这句话扎心了，我搭了三个博客都没写满十篇。",
+      "daysAgo": 2,
+      "replies": [
+        {
+          "nickname": "小李",
+          "isAdmin": 1,
+          "content": "哈哈我第一个博客也是。后来发现别追求系统完整，先写再说，功能边用边加。",
+          "daysAgo": 2
+        }
+      ]
+    },
+    {
+      "blogIndex": 3,
+      "nickname": "夜行者",
+      "content": "这个两遍遍历的思路很妙，我之前一直是递归查库，难怪评论一多就卡。明天就改成这样。",
+      "daysAgo": 3,
+      "replies": [
+        {
+          "nickname": "小李",
+          "isAdmin": 1,
+          "content": "注意用 LinkedHashMap，我第一次用 HashMap 发现顺序全乱了，排查了半天。",
+          "daysAgo": 3
+        },
+        {
+          "nickname": "夜行者",
+          "content": "细节！记下了。",
+          "daysAgo": 3
+        }
+      ]
+    },
+    {
+      "blogIndex": 3,
+      "nickname": "Kevin",
+      "email": "kevin@example.com",
+      "content": "补充一个：如果评论量特别大（比如单篇几千条），一次全查出来内存也会吃紧，那时候可以按顶层评论分页、子评论再批量查。不过一般博客确实用不到。",
+      "daysAgo": 6,
+      "replies": [
+        {
+          "nickname": "小李",
+          "isAdmin": 1,
+          "content": "对，这个思路更完整。数据量到那个级别，方案肯定要变。感谢补充！",
+          "daysAgo": 6
+        }
+      ]
+    },
+    {
+      "blogIndex": 5,
+      "nickname": "DBA 老张",
+      "content": "对索引列用函数是重灾区，见过太多 WHERE DATE(x) = ? 了。再提醒一句，隐式类型转换也很常见，varchar 列传数字进去同样会失效。",
+      "daysAgo": 8,
+      "replies": [
+        {
+          "nickname": "小李",
+          "isAdmin": 1,
+          "content": "补得好，我正文里也写了这条，但确实容易被忽略，因为 SQL 看起来完全合法。",
+          "daysAgo": 8
+        }
+      ]
+    },
+    {
+      "blogIndex": 7,
+      "nickname": "菜鸟起飞",
+      "content": "构造器注入为什么推荐？我们用的一直是 @Autowired 字段注入……",
+      "daysAgo": 12,
+      "replies": [
+        {
+          "nickname": "小李",
+          "isAdmin": 1,
+          "content": "三个原因：一是依赖明确写在构造函数上，看签名就知道需要什么；二是能声明成 final，不可变；三是单测时可以直接 new 出来传 mock，不用起容器。字段注入这三个都做不到。",
+          "daysAgo": 12
+        }
+      ]
+    },
+    {
+      "blogIndex": 8,
+      "nickname": "运维小李",
+      "content": "建议直接上 Docker，比装 JDK 配 systemd 省事多了，一行 docker run 搞定。",
+      "daysAgo": 15,
+      "replies": [
+        {
+          "nickname": "小李",
+          "isAdmin": 1,
+          "content": "同意，容器化确实更干净。这篇主要是想先把原生部署流程写清楚，理解了这层再上 Docker 会更明白容器里发生了什么。",
+          "daysAgo": 15
+        },
+        {
+          "nickname": "运维小李",
+          "content": "有道理，先懂原理再上工具。",
+          "daysAgo": 14
+        }
+      ]
+    },
+    {
+      "blogIndex": 11,
+      "nickname": "爱读书的程序员",
+      "content": "《深度工作》我也是被那个「固定时段断网」改变的。刚开始特别难受，总觉得会错过什么，坚持两周之后就回不去了。",
+      "daysAgo": 20,
+      "replies": [
+        {
+          "nickname": "小李",
+          "isAdmin": 1,
+          "content": "是的，最难的是头两周。而且我后来发现，其实那两小时里也没什么真正紧急的事。",
+          "daysAgo": 20
+        }
+      ]
+    },
+    {
+      "blogIndex": 1,
+      "nickname": "Momo",
+      "content": "N+1 那个例子太经典了，我们线上出过一次，一个列表接口打了一千多条 SQL，看监控才知道。",
+      "daysAgo": 4,
+      "replies": [
+        {
+          "nickname": "小李",
+          "isAdmin": 1,
+          "content": "对，这种问题本地数据少的时候完全看不出来，上线才爆。所以能一次查完就别 N+1。",
+          "daysAgo": 4
+        }
+      ]
+    },
+    {
+      "blogIndex": 10,
+      "nickname": "想加看板娘的人",
+      "content": "模型文件漏一个就不显示这个坑我也踩了，而且控制台一点报错都没有，特别难查。",
+      "daysAgo": 9,
+      "replies": [
+        {
+          "nickname": "小李",
+          "isAdmin": 1,
+          "content": "是的，它是异步加载的，404 只在 Network 面板里能看到。建议下模型的时候拿着 index.json 逐个核对文件名，包括带空格的那些（要 URL 编码成 %20）。",
+          "daysAgo": 9
+        }
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "nickname": "第一位访客",
+      "content": "开站大吉！页面做得挺舒服的，那个雪花效果好评。",
+      "daysAgo": 21,
+      "replies": [
+        {
+          "nickname": "小李",
+          "isAdmin": 1,
+          "content": "谢谢！粒子特效是自己写的 canvas，后面会专门写一篇讲实现。",
+          "daysAgo": 21
+        }
+      ]
+    },
+    {
+      "nickname": "阿树",
+      "content": "从搜索结果摸过来的，MySQL 索引那篇帮了大忙，我们线上一个慢查询就是这么解决的。",
+      "daysAgo": 16,
+      "replies": [
+        {
+          "nickname": "小李",
+          "isAdmin": 1,
+          "content": "能帮上就好，这也是我写博客最想看到的反馈。",
+          "daysAgo": 16
+        }
+      ]
+    },
+    {
+      "nickname": "想交换友链的人",
+      "content": "你好，我也在写技术博客，想交换个友链。站点叫「南山笔记」，主要写 Go 和分布式。已经加上你的链接了。",
+      "daysAgo": 10,
+      "replies": [
+        {
+          "nickname": "小李",
+          "isAdmin": 1,
+          "content": "欢迎！已经加上了。你这个站内容质量不错，后面多交流。",
+          "daysAgo": 9
+        }
+      ]
+    },
+    {
+      "nickname": "匿名网友",
+      "content": "音乐盒的曲子挺好听的，请问是什么歌？",
+      "daysAgo": 7,
+      "replies": [
+        {
+          "nickname": "小李",
+          "isAdmin": 1,
+          "content": "是 SoundHelix 项目的公开演示曲，专门用来做播放器测试的。想换成自己的歌，后台音乐盒里改一下地址就行。",
+          "daysAgo": 7
+        }
+      ]
+    },
+    {
+      "nickname": "夜行者",
+      "content": "楼中楼那个方案实测有效，我们站的评论接口从 800ms 降到 60ms，感谢分享。",
+      "daysAgo": 5,
+      "replies": [
+        {
+          "nickname": "小李",
+          "isAdmin": 1,
+          "content": "这个提升幅度说明之前评论量不小啊 😄 记得用 LinkedHashMap 保持顺序。",
+          "daysAgo": 5
+        }
+      ]
+    },
+    {
+      "nickname": "一个学生",
+      "content": "你好，我在做课程设计需要一个博客系统，请问这个源码可以学习吗？",
+      "daysAgo": 3,
+      "replies": [
+        {
+          "nickname": "小李",
+          "isAdmin": 1,
+          "content": "当然可以，本来就是拿来分享的。建议别直接抄，先把每一层的作用搞清楚再动手改，收获会大很多。",
+          "daysAgo": 3
+        }
+      ]
+    },
+    {
+      "nickname": "沉默的大多数",
+      "content": "路过，留个脚印。",
+      "daysAgo": 1,
+      "replies": []
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="admin/layout :: head('评论管理')"></head>
+<body class="admin-body">
+
+<div class="admin-layout">
+    <aside th:replace="admin/layout :: side('comment')"></aside>
+
+    <div class="admin-main">
+        <div th:replace="admin/layout :: topbar('<b>评论管理</b>')"></div>
+
+        <div class="admin-content">
+            <div class="panel">
+                <div class="panel-head">
+                    <form class="filter-bar" method="get" th:action="@{${adminBase} + '/comment/list'}" style="flex:1;">
+                        <input class="field grow" type="text" name="keyword" placeholder="按昵称 / 评论内容搜索…"
+                               th:value="${keyword}">
+                        <select class="field" name="onlyAdmin">
+                            <option value="">全部评论</option>
+                            <option value="1" th:selected="${onlyAdmin != null and onlyAdmin == 1}">只看博主回复</option>
+                        </select>
+                        <select class="field" name="onlyVisible">
+                            <option value="">全部状态</option>
+                            <option value="1" th:selected="${onlyVisible != null and onlyVisible == 1}"
+                                    th:text="'待审核' + (${pendingCount != null and pendingCount > 0} ? ' (' + ${pendingCount} + ')' : '')">待审核</option>
+                        </select>
+                        <button class="a-btn a-btn-primary" type="submit">查询</button>
+                        <a class="a-btn a-btn-default" th:href="@{${adminBase} + '/comment/list'}">重置</a>
+                    </form>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="tbl">
+                        <thead>
+                        <tr>
+                            <th style="width:56px;">ID</th>
+                            <th>评论内容</th>
+                            <th style="width:200px;">所属文章</th>
+                            <th style="width:86px;">楼层</th>
+                            <th style="width:140px;">时间</th>
+                            <th style="width:170px;">操作</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="c : ${pageResult.list}">
+                            <td style="color:#a0a8b3;" th:text="${c.id}">1</td>
+                            <td>
+                                <div class="cm-cell">
+                                    <span class="av" th:classappend="${c.isAdmin == 1} ? '' : ' g'"
+                                          th:text="${T(com.miguang.blog.common.Utils).firstChar(c.nickname)}">客</span>
+                                    <div class="bd">
+                                        <b>
+                                            <span th:text="${c.nickname}">游客</span>
+                                            <span th:if="${c.isAdmin == 1}" class="badge gold" style="margin-left:5px;">博主</span>
+                                            <span th:if="${c.visible != null and c.visible == 0}" class="badge gray"
+                                                  style="margin-left:5px;background:#fff3cd;color:#8a6d3b;">待审核</span>
+                                        </b>
+                                        <p th:text="${c.content}">评论内容</p>
+                                        <small th:if="${c.email != null and c.email != ''}" th:text="'✉ ' + ${c.email}">邮箱</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <a th:if="${c.blogTitle != null}" th:href="@{'/blog/' + ${c.blogId}}" target="_blank"
+                                   style="font-size:13px;color:#3f6da8;" th:text="${c.blogTitle}">文章</a>
+                                <span th:unless="${c.blogTitle != null}" style="color:#a0a8b3;font-size:12.5px;">文章已删除</span>
+                            </td>
+                            <td>
+                                <span class="badge gray" th:if="${c.parentId == 0}">顶层</span>
+                                <span class="badge blue" th:if="${c.parentId != 0}"
+                                      th:text="'回复 #' + ${c.parentId}">回复</span>
+                            </td>
+                            <td class="col-mini" th:text="${T(com.miguang.blog.common.TimeUtils).ago(c.createTime)}">时间</td>
+                            <td>
+                                <div class="ops">
+                                    <button class="a-btn a-btn-default a-btn-sm"
+                                            th:attr="data-reply-url='/comment/reply',data-id=${c.id},data-blog=${c.blogId}">
+                                        回复
+                                    </button>
+                                    <button class="a-btn a-btn-sm" th:classappend="${c.visible != null and c.visible == 0} ? 'a-btn-primary' : 'a-btn-default'"
+                                            th:attr="data-id=${c.id},data-visible=${c.visible != null and c.visible == 0} ? 1 : 0"
+                                            onclick="toggleVisible(this)"
+                                            th:text="${c.visible != null and c.visible == 0} ? '通过' : '隐藏'">通过</button>
+                                    <button class="a-btn a-btn-danger a-btn-sm"
+                                            th:attr="data-id=${c.id},data-name=${c.nickname} + ' 的评论',
+                                                     data-del='/comment/delete',
+                                                     data-tip='其下的回复会被提升为顶层评论，不会一起消失'">删除</button>
+                                </div>
+                            </td>
+                        </tr>
+
+                        <tr th:if="${pageResult.list.isEmpty()}">
+                            <td colspan="6">
+                                <div class="a-empty">
+                                    <div class="ico">💬</div>
+                                    <p>没有查到评论</p>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="a-pagination" th:if="${pageResult.pages > 1}">
+                    <a th:classappend="${!pageResult.hasPrev} ? 'disabled' : ''"
+                       th:href="@{${adminBase} + '/comment/list(page=${pageResult.pageNum - 1},keyword=${keyword},onlyAdmin=${onlyAdmin},onlyVisible=${onlyVisible})'}">上一页</a>
+                    <a th:each="p : ${#numbers.sequence(1, pageResult.pages)}"
+                       th:classappend="${p == pageResult.pageNum} ? 'active' : ''"
+                       th:href="@{${adminBase} + '/comment/list(page=${p},keyword=${keyword},onlyAdmin=${onlyAdmin},onlyVisible=${onlyVisible})'}"
+                       th:text="${p}">1</a>
+                    <a th:classappend="${!pageResult.hasNext} ? 'disabled' : ''"
+                       th:href="@{${adminBase} + '/comment/list(page=${pageResult.pageNum + 1},keyword=${keyword},onlyAdmin=${onlyAdmin},onlyVisible=${onlyVisible})'}">下一页</a>
+                    <span class="info" th:text="'共 ' + ${pageResult.total} + ' 条'">共 0 条</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<th:block th:replace="admin/layout :: foot"></th:block>
+<script>
+    // 审核：通过（前台立即可见）/ 隐藏（撤回待审）
+    function toggleVisible(btn) {
+        var id = btn.getAttribute('data-id');
+        var visible = btn.getAttribute('data-visible');
+        fetch(ADMIN_BASE + '/comment/visible', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+            body: 'id=' + id + '&visible=' + visible
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (json) {
+            if (json.code === 200) {
+                location.reload();
+            } else {
+                alert(json.msg || '操作失败');
+            }
+        })
+        .catch(function () { alert('请求失败，请检查网络'); });
+    }
+</script>
+</body>
+</html>

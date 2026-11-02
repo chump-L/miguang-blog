@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="admin/layout :: head('照片墙')"></head>
+<body class="admin-body">
+
+<div class="admin-layout">
+    <aside th:replace="admin/layout :: side('photo')"></aside>
+
+    <div class="admin-main">
+        <div th:replace="admin/layout :: topbar('<b>照片墙</b>')"></div>
+
+        <div class="admin-content">
+            <div class="panel">
+                <div class="panel-head">
+                    <div class="panel-title">
+                        全部照片
+                        <span class="badge gray" th:text="${#lists.size(photos)} + ' 张'">0 张</span>
+                    </div>
+                    <button class="a-btn a-btn-primary" data-modal="photoModal" onclick="resetPhotoForm()">＋ 添加照片</button>
+                </div>
+
+                <div class="panel-body">
+                    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;"
+                         th:if="${!photos.isEmpty()}">
+                        <div th:each="p : ${photos}"
+                             style="border:1px solid #e6e9ee;border-radius:10px;overflow:hidden;background:#fff;">
+                            <img th:src="${p.url}" th:alt="${p.title}"
+                                 style="width:100%;aspect-ratio:4/3;object-fit:cover;background:#f1f4f7;">
+                            <div style="padding:12px 14px;">
+                                <b style="font-size:13.5px;display:block;margin-bottom:3px;" th:text="${p.title}">标题</b>
+                                <div style="font-size:12px;color:#8b95a3;line-height:1.6;min-height:34px;"
+                                     th:text="${p.description}">描述</div>
+                                <div style="font-size:11.5px;color:#cf9330;margin-top:5px;"
+                                     th:text="|${p.place != null ? p.place : ''}${p.shootTime != null and p.shootTime != '' ? ' · ' + p.shootTime : ''}|">地点</div>
+                                <div style="display:flex;gap:7px;margin-top:11px;">
+                                    <button class="a-btn a-btn-default a-btn-sm" style="flex:1;"
+                                            data-edit="/photo/get"
+                                            th:attr="data-id=${p.id},data-form='photoForm',data-target='photoModal'"
+                                            onclick="document.getElementById('photoModalTitle').textContent='编辑照片'">编辑</button>
+                                    <button class="a-btn a-btn-danger a-btn-sm"
+                                            th:attr="data-id=${p.id},data-name=${p.title},
+                                                     data-del='/photo/delete'">删除</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="a-empty" th:if="${photos.isEmpty()}">
+                        <div class="ico">🖼</div>
+                        <p>照片墙还是空的</p>
+                        <button class="a-btn a-btn-primary" data-modal="photoModal" onclick="resetPhotoForm()">添加第一张</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="photoModal">
+    <div class="modal-box">
+        <div class="modal-head">
+            <h3 id="photoModalTitle">添加照片</h3>
+            <button class="modal-close" data-modal-close="photoModal">✕</button>
+        </div>
+        <form id="photoForm" data-ajax="/photo/save" data-after="reload">
+            <div class="modal-body">
+                <input type="hidden" name="id">
+
+                <div class="form-item" style="margin-bottom:15px;">
+                    <label>图片 <span class="req">*</span></label>
+                    <div class="upload-box" data-upload data-target="#photoUrl" data-preview="#photoPreview">
+                        <div class="ico">🖼</div>
+                        <p>点击选择图片，或把图片拖进来</p>
+                    </div>
+                    <input type="hidden" name="url" id="photoUrl" required>
+                    <div class="upload-preview">
+                        <img id="photoPreview" src="" alt="" style="display:none;width:150px;height:100px;">
+                        <span class="path"></span>
+                    </div>
+                </div>
+
+                <div class="form-grid two" style="margin-bottom:15px;">
+                    <div class="form-item">
+                        <label>标题</label>
+                        <input class="field" type="text" name="title" maxlength="100" placeholder="傍晚的海">
+                    </div>
+                    <div class="form-item">
+                        <label>拍摄地点</label>
+                        <input class="field" type="text" name="place" maxlength="100" placeholder="青岛 · 八大关">
+                    </div>
+                </div>
+
+                <div class="form-grid two" style="margin-bottom:15px;">
+                    <div class="form-item">
+                        <label>拍摄时间</label>
+                        <input class="field" type="text" name="shootTime" maxlength="30" placeholder="2025-08-12">
+                    </div>
+                    <div class="form-item">
+                        <label>排序</label>
+                        <input class="field" type="number" name="sortOrder" value="0">
+                    </div>
+                </div>
+
+                <div class="form-item">
+                    <label>照片描述</label>
+                    <textarea class="field" name="description" rows="3" maxlength="300"
+                              placeholder="当时在想什么"></textarea>
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button class="a-btn a-btn-default" type="button" data-modal-close="photoModal">取消</button>
+                <button class="a-btn a-btn-primary" type="submit">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<th:block th:replace="admin/layout :: foot"></th:block>
+<script>
+    function resetPhotoForm() {
+        var f = document.getElementById('photoForm');
+        f.reset();
+        f.querySelector('[name=id]').value = '';
+        f.querySelector('[name=sortOrder]').value = '0';
+        document.getElementById('photoPreview').style.display = 'none';
+        document.getElementById('photoModalTitle').textContent = '添加照片';
+    }
+</script>
+</body>
+</html>

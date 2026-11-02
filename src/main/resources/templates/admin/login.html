@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="admin/layout :: head('登录')"></head>
+<body class="admin-body">
+
+<div class="login-page">
+    <div class="login-card">
+        <div class="login-brand">
+            <div class="mark">觅</div>
+            <h1>觅 光</h1>
+            <p>于无声处听惊雷 · 于暗夜里觅微光</p>
+        </div>
+
+        <form id="loginForm" autocomplete="off">
+            <div class="login-field">
+                <span class="ico">👤</span>
+                <input type="text" name="username" id="username" placeholder="用户名" value="admin" required>
+            </div>
+            <div class="login-field">
+                <span class="ico">🔒</span>
+                <input type="password" name="password" id="password" placeholder="密码" required>
+            </div>
+
+            <button type="submit" class="login-btn" id="loginBtn">登 录</button>
+            <div class="login-msg" id="loginMsg"></div>
+        </form>
+
+        <div class="login-tip">
+            默认账号 <b>admin</b> / <b>123456</b><br>
+            密码以 BCrypt 加盐哈希存储，登录状态存 Session（2 小时）
+        </div>
+        <a class="login-back" th:href="@{/}">← 返回博客首页</a>
+    </div>
+</div>
+
+<script th:inline="javascript">window.ADMIN_BASE = /*[[${adminBase}]]*/ '/admin';</script>
+<script th:src="@{/js/admin.js}"></script>
+<script>
+    document.getElementById('loginForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var btn = document.getElementById('loginBtn');
+        var msg = document.getElementById('loginMsg');
+        var u = document.getElementById('username').value.trim();
+        var p = document.getElementById('password').value;
+
+        if (!u || !p) { msg.textContent = '用户名和密码都要填'; return; }
+
+        btn.disabled = true;
+        btn.textContent = '登录中…';
+        msg.textContent = '';
+
+        aPost(ADMIN_BASE + '/doLogin', { username: u, password: p }).then(function (res) {
+            if (res.code === 200) {
+                msg.style.color = '#3a7d52';
+                msg.textContent = '登录成功，正在进入后台…';
+                setTimeout(function () { location.href = ADMIN_BASE + '/index'; }, 600);
+            } else {
+                msg.style.color = '#b64a55';
+                msg.textContent = res.msg || '登录失败';
+                btn.disabled = false;
+                btn.textContent = '登 录';
+            }
+        }).catch(function () {
+            msg.style.color = '#b64a55';
+            msg.textContent = '网络异常，请稍后重试';
+            btn.disabled = false;
+            btn.textContent = '登 录';
+        });
+    });
+</script>
+</body>
+</html>

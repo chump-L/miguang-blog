@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miguang.blog.mapper.PhotoMapper">
+
+    <resultMap id="PhotoMap" type="com.miguang.blog.entity.Photo">
+        <id property="id" column="id"/>
+        <result property="title" column="title"/>
+        <result property="url" column="url"/>
+        <result property="description" column="description"/>
+        <result property="place" column="place"/>
+        <result property="shootTime" column="shoot_time"/>
+        <result property="sortOrder" column="sort_order"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="com.miguang.blog.entity.Photo"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_photo (title, url, description, place, shoot_time, sort_order, create_time)
+        VALUES (#{title}, #{url}, #{description}, #{place}, #{shootTime}, #{sortOrder}, #{createTime})
+    </insert>
+
+    <update id="update" parameterType="com.miguang.blog.entity.Photo">
+        UPDATE t_photo
+        <set>
+            <if test="title != null">title = #{title},</if>
+            <if test="url != null">url = #{url},</if>
+            <if test="description != null">description = #{description},</if>
+            <if test="place != null">place = #{place},</if>
+            <if test="shootTime != null">shoot_time = #{shootTime},</if>
+            <if test="sortOrder != null">sort_order = #{sortOrder},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM t_photo WHERE id = #{id}
+    </delete>
+
+    <select id="selectById" resultMap="PhotoMap">
+        SELECT * FROM t_photo WHERE id = #{id}
+    </select>
+
+    <select id="selectAll" resultMap="PhotoMap">
+        SELECT * FROM t_photo ORDER BY sort_order ASC, id DESC
+    </select>
+
+    <select id="countAll" resultType="int">
+        SELECT COUNT(1) FROM t_photo
+    </select>
+
+</mapper>

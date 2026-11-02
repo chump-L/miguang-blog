@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="admin/layout :: head('博客管理')"></head>
+<body class="admin-body">
+
+<div class="admin-layout">
+    <aside th:replace="admin/layout :: side('blog')"></aside>
+
+    <div class="admin-main">
+        <div th:replace="admin/layout :: topbar('<b>博客管理</b>')"></div>
+
+        <div class="admin-content">
+
+            <div th:if="${msg != null}" class="panel" style="border-color:#cfe6d9;background:#f2fbf6;">
+                <div class="panel-body" style="padding:14px 20px;color:#2f7d5c;font-size:13.5px;"
+                     th:text="'✅ ' + ${msg}">操作成功</div>
+            </div>
+
+            <!-- 筛选 -->
+            <div class="panel">
+                <div class="panel-head">
+                    <form class="filter-bar" method="get" th:action="@{${adminBase} + '/blog/list'}" style="flex:1;">
+                        <input class="field grow" type="text" name="keyword" placeholder="按标题 / 摘要 / 标签模糊搜索…"
+                               th:value="${keyword}">
+                        <select class="field" name="categoryId">
+                            <option value="">全部分类</option>
+                            <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"
+                                    th:selected="${categoryId != null and categoryId == c.id}">分类</option>
+                        </select>
+                        <select class="field" name="published">
+                            <option value="">全部状态</option>
+                            <option value="1" th:selected="${published != null and published == 1}">已发布</option>
+                            <option value="0" th:selected="${published != null and published == 0}">草稿</option>
+                        </select>
+                        <select class="field" name="orderBy">
+                            <option value="new" th:selected="${orderBy == 'new'}">最新优先</option>
+                            <option value="old" th:selected="${orderBy == 'old'}">最早优先</option>
+                            <option value="hot" th:selected="${orderBy == 'hot'}">阅读量优先</option>
+                        </select>
+                        <select class="field" name="size">
+                            <option value="10" th:selected="${size == 10}">10 条/页</option>
+                            <option value="20" th:selected="${size == 20}">20 条/页</option>
+                            <option value="50" th:selected="${size == 50}">50 条/页</option>
+                        </select>
+                        <button class="a-btn a-btn-primary" type="submit">查询</button>
+                        <a class="a-btn a-btn-default" th:href="@{${adminBase} + '/blog/list'}">重置</a>
+                    </form>
+                    <a class="a-btn a-btn-default" th:href="@{${adminBase} + '/blog/recycle'}" title="已删除的文章可在这里恢复">回收站</a>
+                    <a class="a-btn a-btn-primary" th:href="@{${adminBase} + '/blog/add'}">＋ 写文章</a>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="tbl">
+                        <thead>
+                        <tr>
+                            <th style="width:52px;">ID</th>
+                            <th>标题</th>
+                            <th style="width:110px;">分类</th>
+                            <th style="width:86px;">状态</th>
+                            <th style="width:66px;">阅读</th>
+                            <th style="width:66px;">评论</th>
+                            <th style="width:150px;">发布时间</th>
+                            <th style="width:210px;">操作</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="b : ${pageResult.list}">
+                            <td style="color:#a0a8b3;" th:text="${b.id}">1</td>
+                            <td class="col-title">
+                                <div class="tbl-title-cell">
+                                    <img class="cover-mini" th:if="${b.cover != null}" th:src="${b.cover}" alt="">
+                                    <div class="txt">
+                                        <b><a th:href="@{'/blog/' + ${b.id}}" target="_blank" th:text="${b.title}">标题</a></b>
+                                        <small th:text="${b.summary}">摘要</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge gray" th:text="${b.categoryName} ?: '未分类'">未分类</span>
+                            </td>
+                            <td>
+                                <span class="badge green" th:if="${b.published == 1}">已发布</span>
+                                <span class="badge blue" th:if="${b.published != 1 and b.publishTime != null}"
+                                      th:text="'定时 ' + ${#dates.format(b.publishTime, 'MM-dd HH:mm')}">定时 11-08 09:00</span>
+                                <span class="badge gray" th:if="${b.published != 1 and b.publishTime == null}">草稿</span>
+                                <span class="badge gold" th:if="${b.recommend == 1}" style="margin-left:4px;">推荐</span>
+                            </td>
+                            <td th:text="${b.views}">0</td>
+                            <td th:text="${b.commentCount}">0</td>
+                            <td class="col-mini" th:text="${T(com.miguang.blog.common.TimeUtils).ymd(b.createTime)}">日期</td>
+                            <td>
+                                <div class="ops">
+                                    <a class="a-btn a-btn-default a-btn-sm"
+                                       th:href="@{${adminBase} + '/blog/edit/' + ${b.id}}">编辑</a>
+                                    <a class="a-btn a-btn-default a-btn-sm" th:if="${b.published == 0}"
+                                       th:href="@{'/blog/' + ${b.id}}" target="_blank"
+                                       title="以访客视角打开（草稿仅管理员可见）">预览</a>
+                                    <button class="a-btn a-btn-default a-btn-sm"
+                                            th:attr="data-id=${b.id},data-recommend=${b.recommend}"
+                                            data-recommend-toggle
+                                            th:text="${b.recommend == 1} ? '取消推荐' : '设为推荐'">设为推荐</button>
+                                    <button class="a-btn a-btn-danger a-btn-sm"
+                                            th:attr="data-id=${b.id},data-name=${b.title},
+                                                     data-del='/blog/delete',
+                                                     data-tip='移入回收站，前台不可见，可在回收站恢复'">删除</button>
+                                </div>
+                            </td>
+                        </tr>
+
+                        <tr th:if="${pageResult.list.isEmpty()}">
+                            <td colspan="8">
+                                <div class="a-empty">
+                                    <div class="ico">🔍</div>
+                                    <p>没有查到符合条件的文章</p>
+                                    <a class="a-btn a-btn-primary" th:href="@{${adminBase} + '/blog/add'}">去写一篇</a>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 分页 -->
+                <div class="a-pagination" th:if="${pageResult.pages > 1}">
+                    <a th:classappend="${!pageResult.hasPrev} ? 'disabled' : ''"
+                       th:href="@{${adminBase} + '/blog/list'(page=${pageResult.pageNum - 1},size=${size},
+                                 keyword=${keyword},categoryId=${categoryId},published=${published},orderBy=${orderBy})}">上一页</a>
+                    <a th:each="p : ${#numbers.sequence(1, pageResult.pages)}"
+                       th:classappend="${p == pageResult.pageNum} ? 'active' : ''"
+                       th:href="@{${adminBase} + '/blog/list'(page=${p},size=${size},
+                                 keyword=${keyword},categoryId=${categoryId},published=${published},orderBy=${orderBy})}"
+                       th:text="${p}">1</a>
+                    <a th:classappend="${!pageResult.hasNext} ? 'disabled' : ''"
+                       th:href="@{${adminBase} + '/blog/list'(page=${pageResult.pageNum + 1},size=${size},
+                                 keyword=${keyword},categoryId=${categoryId},published=${published},orderBy=${orderBy})}">下一页</a>
+                    <span class="info" th:text="'共 ' + ${pageResult.total} + ' 条'">共 0 条</span>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<th:block th:replace="admin/layout :: foot"></th:block>
+</body>
+</html>
